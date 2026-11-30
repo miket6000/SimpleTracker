@@ -17,7 +17,7 @@ void help(void *prameter) {
   for (int i = 0; i < cmd_get_num_commands(); i++) {
     print(cmd_list[i].command);
     print(" - ");
-    print(cmd_list[i].description);
+    print(cmd_list[i].description != NULL ? cmd_list[i].description : "");
     print("\n");
   }
 }
@@ -262,4 +262,39 @@ void channel_switch(void *parameter) {
   context->pendingConfigSwitch = false;
   print("OK");
 }
+
+void set_mode(void *parameter) {
+  AppContext_t *context = parameter;
+  char *modeStr = cmd_get_param();
+  if (modeStr == NULL) {
+    print("ERR");
+    return;
+  }
+
+  int mode = atoi(modeStr);
+  if (mode != MODE_TRACKER && mode != MODE_GROUND_STATION) {
+    print("ERR");
+    return;
+  }
+
+  context->mode = mode;
+  print("OK");
+}
+
+#ifdef TEST_BUILD
+void ping_test(void *parameter) {
+  print("PONG");
+}
+
+void gps_inject_command(void *parameter) {
+  char *sentence = cmd_get_param();
+  if (sentence == NULL) {
+    print("ERR");
+    return;
+  }
+
+  gps_inject_sentence(sentence);
+  print("OK");
+}
+#endif
 

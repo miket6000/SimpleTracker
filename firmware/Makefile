@@ -23,6 +23,8 @@ TARGET = firmware
 DEBUG = 1 
 # optimization
 OPT = -Os
+# test build (enables HIL-only test commands)
+TEST ?= 0
 # serial connection port
 PORT ?= /dev/ttyACM0
 
@@ -173,6 +175,10 @@ C_INCLUDES =  \
 ASFLAGS = $(MCU) $(AS_DEFS) $(AS_INCLUDES) $(OPT) -Wall -fdata-sections -ffunction-sections
 
 CFLAGS += $(MCU) $(C_DEFS) $(C_INCLUDES) $(OPT) -Wall -fdata-sections -ffunction-sections
+
+ifeq ($(TEST), 1)
+CFLAGS += -DTEST_BUILD
+endif
 
 #ifeq ($(DEBUG), 1)
 CFLAGS += -g -gdwarf-2

@@ -74,3 +74,11 @@ void discovery_get_results(char *outBuffer, uint16_t maxLen) {
     strncat(outBuffer, tmp, maxLen - strlen(outBuffer) - 1);
   }
 }
+
+#ifdef UNIT_TEST
+void unit_test_reset_discovery(void) {
+  discovery.count = 0;
+  discovery.active = false;
+  discovery.startTime = 0;
+}
+#endif

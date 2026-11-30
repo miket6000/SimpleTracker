@@ -30,5 +30,9 @@ typedef struct {
 uint8_t eventQueue_push(Event_t event);
 uint8_t eventQueue_pop(Event_t *event);
 void eventDispatcher();
- 
+
+#ifdef UNIT_TEST
+void unit_test_reset_event(void);
+#endif
+
 #endif // EVENT_H

@@ -1,5 +1,8 @@
 #include "task.h"
 #include "tim.h"
+#ifdef UNIT_TEST
+#include <string.h>
+#endif
 
 static Task taskList[MAX_NUM_TASK];
 static uint8_t numTask = 0;
@@ -35,7 +38,6 @@ Task *task_build(uint32_t delay, uint32_t period, void (*callback)(void *), void
   }
   
   // No space and no reusable tasks
-  while(1);
   return NULL;
 }
 
@@ -48,4 +50,11 @@ void task_run() {
     }
   }
 }
+
+#ifdef UNIT_TEST
+void unit_test_reset_task(void) {
+  numTask = 0;
+  memset(taskList, 0, sizeof(taskList));
+}
+#endif
 

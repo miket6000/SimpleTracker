@@ -59,4 +59,13 @@ void gps_init(UART_HandleTypeDef *huart);
 void gps_write(uint8_t *data, uint8_t len);
 Buffer *gps_read();
 char *gps_get_field(char *nmeaSentence, uint8_t field);
+
+#ifdef UNIT_TEST
+void unit_test_reset_gps(void);
+#endif
+
+#ifdef TEST_BUILD
+void gps_inject_sentence(const char *sentence);
+#endif
+
 #endif //GPS_H

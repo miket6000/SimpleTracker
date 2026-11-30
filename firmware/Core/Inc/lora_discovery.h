@@ -52,4 +52,8 @@ void discovery_get_results(char *outBuffer, uint16_t maxLen);
  */
 uint8_t discovery_get_count(void);
 
+#ifdef UNIT_TEST
+void unit_test_reset_discovery(void);
+#endif
+
 #endif // LORA_DISCOVERY_H

@@ -26,4 +26,8 @@ FSResult fs_raw_read(uint32_t address, uint16_t *buffer, uint16_t len);
 FSResult fs_raw_write(uint32_t address, uint16_t *buffer, uint16_t len);
 FSResult fs_erase();
 
+#ifdef UNIT_TEST
+void unit_test_reset_filesystem(void);
+#endif
+
 #endif //FILESYSTEM_H

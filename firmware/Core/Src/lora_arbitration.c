@@ -63,3 +63,12 @@ void lora_process_delayed_response(AppContext_t *context) {
     lora_response_length = 0;
   }
 }
+
+#ifdef UNIT_TEST
+void unit_test_reset_arbitration(void) {
+  lora_response_pending = false;
+  lora_response_length = 0;
+  lora_response_target_time = 0;
+  lora_prng_state = 0x12345678;
+}
+#endif

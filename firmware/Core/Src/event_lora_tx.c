@@ -9,9 +9,11 @@ char loraTxBuffer[LORA_MAX_MSG_LEN];
 
 void processLoRaTx(AppContext_t *context, char *loraTxPayload) {
 //  led_add_sequence(context->led, lora_tx_sequence);
-  strncpy(loraTxBuffer, context->uidStr, UID_STR_LENGTH);
-  strncat(loraTxBuffer, " ", 2); //include \0
-  strncat(loraTxBuffer, (char *)loraTxPayload, strlen(loraTxPayload));
+  // UID_STR_LENGTH includes the trailing NUL, so copy only the eight UID
+  // characters and terminate the buffer explicitly before appending.
+  memcpy(loraTxBuffer, context->uidStr, UID_STR_LENGTH - 1);
+  loraTxBuffer[UID_STR_LENGTH - 1] = ' ';
+  strcpy(&loraTxBuffer[UID_STR_LENGTH], loraTxPayload);
   //if (LoRa_checkTransmit(context->lora) != LORA_STATUS_BUSY) {
   LoRa_Transmit(context->lora, (uint8_t *)loraTxBuffer, strlen(loraTxBuffer));
   //}

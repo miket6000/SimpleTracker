@@ -31,12 +31,23 @@ char *gps_get_field(char *nmeaSentence, uint8_t field) {
   static char ret_field[10];
 
   for (uint8_t i = 0; i < NMEA_SENTENCE_SIZE; i++){
-    if (nmeaSentence[i] == '\0') return NULL;
+    if (nmeaSentence[i] == '\0') {
+      // The last field has no trailing delimiter; return it when requested.
+      if (count == field && i > field_start) {
+        field_size = i - field_start;
+        if (field_size >= sizeof(ret_field)) field_size = sizeof(ret_field) - 1;
+        strncpy(ret_field, &nmeaSentence[field_start], field_size);
+        ret_field[field_size] = '\0';
+        return ret_field;
+      }
+      return NULL;
+    }
     for (uint8_t d = 0; d < strlen(delim); d++) {
       if (nmeaSentence[i] == delim[d]) {
         count++;
         if (count > field) {
           field_size = i - field_start;
+          if (field_size >= sizeof(ret_field)) field_size = sizeof(ret_field) - 1;
           strncpy(ret_field, &nmeaSentence[field_start], field_size);
           ret_field[field_size] = '\0';
           return ret_field;
@@ -54,22 +65,22 @@ void gps_init(UART_HandleTypeDef *huart) {
   HAL_UART_Receive_IT(huart, &rx_char, 1);
 }
 
-// Receives a character from UART. 
+// Process one received character through the NMEA header/collection state machine.
 // If charcter is '\n' then a new NMEA sentence is starting so check the current on to see
 // if it's the GPGGA sentence we wanted. If so, then we can trigger a new event to deal 
 // with it.
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
- switch (gpsState) {
+static void gps_process_char(char c) {
+  switch (gpsState) {
 
     case GPS_WAIT_START:
-      if (rx_char == header[0]) {
+      if (c == header[0]) {
         headerIndex = 1;
         gpsState = GPS_MATCH_HEADER;
       }
       break;
 
     case GPS_MATCH_HEADER:
-      if (rx_char == header[headerIndex]) {
+      if (c == header[headerIndex]) {
         headerIndex++;
         if (headerIndex == sizeof(header) - 1) {
           sentenceIndex = headerIndex;
@@ -83,19 +94,49 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
       break;
 
     case GPS_COLLECT:
-      if (rx_char == '\n') {
+      if (c == '\n') {
         rxBuffer[sentenceIndex] = '\0';
         sentenceReady = 1;
         gpsState = GPS_WAIT_START;
-      } else if (sentenceIndex < NMEA_SENTENCE_SIZE - 1 && rx_char != '\r') {
-        rxBuffer[sentenceIndex++] = rx_char;
+      } else if (sentenceIndex < NMEA_SENTENCE_SIZE - 1 && c != '\r') {
+        rxBuffer[sentenceIndex++] = c;
       }
       break;
- }
+  }
+}
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+  gps_process_char(rx_char);
     // clear overflow flag just in case we missed a byte, and get next byte
   __HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_OREF);
   HAL_UART_Receive_IT(&huart2, &rx_char, 1);
 }
+
+#ifdef TEST_BUILD
+void gps_inject_sentence(const char *sentence) {
+  if (sentence == NULL) return;
+  for (const char *p = sentence; *p != '\0'; p++) {
+    gps_process_char(*p);
+  }
+  size_t len = strlen(sentence);
+  if (len == 0 || sentence[len - 1] != '\n') {
+    gps_process_char('\n');
+  }
+}
+#endif
+
+#ifdef UNIT_TEST
+void unit_test_reset_gps(void) {
+  gpsState = GPS_WAIT_START;
+  headerIndex = 0;
+  sentenceIndex = 0;
+  sentenceReady = 0;
+  memset(bufferA, 0, sizeof(bufferA));
+  memset(bufferB, 0, sizeof(bufferB));
+  rxBuffer = bufferA;
+  lastSentence = bufferB;
+}
+#endif
 
 // ---------------------------------------------------------------------------
 // Integer-only NMEA field parsers (no floating point, no external libraries)

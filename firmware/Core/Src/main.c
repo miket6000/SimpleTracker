@@ -203,6 +203,12 @@ int main(void) {
   cmd_add("C", channel_switch, &appContext);
   //cmd_add("ERASE", erase_flash, NULL); 
   cmd_add("FACTORY", factory_reset, NULL);
+#ifdef TEST_BUILD
+  cmd_add("PING", ping_test, NULL);
+  cmd_add("HELP", help, NULL);
+  cmd_add("GPSINJ", gps_inject_command, &appContext);
+  cmd_add("MODE", set_mode, &appContext);
+#endif
   cmd_set_print_function(print); 
 
   /* Architecture description.
@@ -226,12 +232,24 @@ int main(void) {
   gps_init(&huart2);
 
   /* create task, arguments are init_delay, period, callback, parameter */
-  task_build(0, 100, task_led, &appContext);
-  task_build(0, 100, task_lora, &appContext);
-  task_build(0, 0, task_usb, &appContext);
-  task_build(0, 2500, task_measure_voltage, &appContext);
-  task_build(0, 10, task_gps, &appContext);
-  task_build(0, 0, lora_process_delayed_response, &appContext);
+  if (task_build(0, 100, task_led, &appContext) == NULL) {
+    Error_Handler();
+  }
+  if (task_build(0, 100, task_lora, &appContext) == NULL) {
+    Error_Handler();
+  }
+  if (task_build(0, 0, task_usb, &appContext) == NULL) {
+    Error_Handler();
+  }
+  if (task_build(0, 2500, task_measure_voltage, &appContext) == NULL) {
+    Error_Handler();
+  }
+  if (task_build(0, 10, task_gps, &appContext) == NULL) {
+    Error_Handler();
+  }
+  if (task_build(0, 0, lora_process_delayed_response, &appContext) == NULL) {
+    Error_Handler();
+  }
   
   // Rx needs to be started once, will restart itself
   LoRa_Receive(&hlora, LORA_RX_TIMEOUT_MS);

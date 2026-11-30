@@ -24,4 +24,9 @@ void reboot(void *parameter);
 void discovery_read(void *parameter);
 void channel_switch(void *parameter);
 
+#ifdef TEST_BUILD
+void ping_test(void *parameter);
+void gps_inject_command(void *parameter);
+#endif
+
 #endif // COMMANDS_H

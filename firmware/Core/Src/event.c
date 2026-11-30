@@ -52,3 +52,11 @@ void eventDispatcher(AppContext_t *appContext) {
         }
     }
 }
+
+#ifdef UNIT_TEST
+void unit_test_reset_event(void) {
+    eventQueue.head = 0;
+    eventQueue.tail = 0;
+    eventQueue.count = 0;
+}
+#endif

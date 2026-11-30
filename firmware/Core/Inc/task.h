@@ -15,4 +15,8 @@ typedef struct {
 Task *task_build(uint32_t delay, uint32_t period, void (*callback)(void *), void *param);
 void task_run();
 
+#ifdef UNIT_TEST
+void unit_test_reset_task(void);
+#endif
+
 #endif //TASK_H

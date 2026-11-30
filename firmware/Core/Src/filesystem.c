@@ -87,3 +87,10 @@ FSResult fs_erase() {
   return FS_OK;
 }
 
+#ifdef UNIT_TEST
+void unit_test_reset_filesystem(void) {
+  fs_state = FS_STOPPED;
+  next_free_index = INDEX_START_ADDRESS;
+}
+#endif
+

@@ -7,7 +7,7 @@
 #define RX_BUFFER_LEN 32U
 #define TERM_CHAR '\n'
 #define DELIM " "
-#define MAX_NUM_COMMANDS 16
+#define MAX_NUM_COMMANDS 24
 
 static char rx_buffer[RX_BUFFER_LEN] = {0};
 static uint8_t buffer_index = 0;
@@ -112,3 +112,17 @@ void cmd_read_input(char *buffer, uint8_t len) {
     }
   }
 }
+
+#ifdef UNIT_TEST
+void unit_test_reset_command(void) {
+  num_commands = 0;
+  buffer_index = 0;
+  interactive = false;
+  last = NULL;
+  token = NULL;
+  for (int i = 0; i < RX_BUFFER_LEN; i++) {
+    rx_buffer[i] = '\0';
+  }
+  print_function = NULL;
+}
+#endif

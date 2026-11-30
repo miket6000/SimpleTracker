@@ -46,4 +46,8 @@ uint32_t lora_calculate_random_delay(void);
  */
 void lora_seed_prng(uint32_t seed);
 
+#ifdef UNIT_TEST
+void unit_test_reset_arbitration(void);
+#endif
+
 #endif // LORA_ARBITRATION_H
