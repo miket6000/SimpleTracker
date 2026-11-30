@@ -19,6 +19,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "boot_common.h"
 #include "tusb.h"
 #include "stm32f0xx_it.h"
 /* Private includes ----------------------------------------------------------*/
@@ -86,6 +87,8 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
+  boot_breadcrumb(BL_BOOTBCR_Fault);   // bench: flag fault for BL INFO post-mortem
+  __disable_irq();
 
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
@@ -145,6 +148,7 @@ void SysTick_Handler(void)
 /**
   * @brief This function handles USART2 global interrupt.
   */
+#ifndef APP_LINKTEST
 void USART2_IRQHandler(void)
 {
   /* USER CODE BEGIN USART2_IRQn 0 */
@@ -155,6 +159,7 @@ void USART2_IRQHandler(void)
 
   /* USER CODE END USART2_IRQn 1 */
 }
+#endif // APP_LINKTEST
 
 /**
   * @brief This function handles USB global Interrupt / USB wake-up interrupt through EXTI line 18.

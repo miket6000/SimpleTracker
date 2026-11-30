@@ -206,11 +206,30 @@ void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
         l->spreadingFactor,
         l->bandwidth,
         l->codingRate,
-        0x00
+        l->ldroEnabled ? 0x01 : 0x00  // low-data-rate optimize (long symbol time)
     };
 
     uint8_t rx1[5];
     SpiCmd(l, mod, rx1, sizeof(mod));
+
+    // LDRO (low data rate optimize): auto-compute from symbol time.
+    // Bench-verified 2026-11-08 with corruption map firmware: at SF9/BW62.5
+    // (symbol 8.19 ms) every received frame carried 1-5 corrupted bytes with
+    // LDRO disabled; identical units at SF7/SF8/SF9-BW125 (symbol <= 4.1 ms)
+    // were bit-perfect. The datasheet mandates LDRO only above 16 ms, but
+    // this silicon revision needs it from ~8 ms up. SF12 uniformly requires
+    // it regardless of silicon revision.
+    uint32_t bw_hz, sym_us;
+    if      (l->bandwidth == (uint8_t)LORA_BW_7)   bw_hz = 7800UL;
+    else if (l->bandwidth == (uint8_t)LORA_BW_31)  bw_hz = 31250UL;
+    else if (l->bandwidth == (uint8_t)LORA_BW_41)  bw_hz = 41700UL;
+    else if (l->bandwidth == (uint8_t)LORA_BW_62)  bw_hz = 62500UL;
+    else if (l->bandwidth == (uint8_t)LORA_BW_125) bw_hz = 125000UL;
+    else if (l->bandwidth == (uint8_t)LORA_BW_250) bw_hz = 250000UL;
+    else if (l->bandwidth == (uint8_t)LORA_BW_500) bw_hz = 500000UL;
+    else                                           bw_hz = 125000UL;   // incl. the 0x08 alias pair (10.4k/20.8k mis-mapped in enum)
+    sym_us = ((1UL << l->spreadingFactor) * 1000000UL) / bw_hz;
+    l->ldroEnabled = (sym_us >= 8100UL) ? 1 : 0;  // 2^9/62.5k = 8192 us
 
     uint8_t pkt[7] = {
         CMD_SET_PACKET_PARAMS,
@@ -224,6 +243,14 @@ void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
 
     uint8_t rx2[7];
     SpiCmd(l, pkt, rx2, sizeof(pkt));
+
+    // Explicitly configure TX power + ramp. SetTxParams was never issued by
+    // this driver, so the radio transmitted at its per-unit power-on default
+    // (one bench unit only closed links under ~1 m). txPower already carries
+    // the authored setting 'd' (LORA_TX_POWER_22_DBM); ramp = 200 us (0x04).
+    uint8_t txp[3] = { CMD_SET_TX_PARAMS, (uint8_t)l->txPower, 0x04 };
+    uint8_t rxX[3];
+    SpiCmd(l, txp, rxX, sizeof(txp));
 
     LoRa_SetBufferOffsets(l, 0x00, 0x00);
 
@@ -243,6 +270,26 @@ void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
     HAL_NVIC_EnableIRQ(EXTI0_1_IRQn);
 }
 
+// Set the LoRa sync word (two bytes at registers 0x0740..0x0741).
+// Standard LoRaWAN public = 0x3444, private = 0x1424.
+void LoRa_SetSyncWord(LoRa_t *l, uint8_t msb, uint8_t lsb)
+{
+    LoRa_WriteRegister(l, 0x0740, msb);
+    LoRa_WriteRegister(l, 0x0741, lsb);
+}
+
+#ifdef APP_LINKTEST
+uint8_t LoRa_ReadRegisterDbg(LoRa_t *l, uint16_t address)
+{
+    return LoRa_ReadRegister(l, address);
+}
+
+void LoRa_WriteRegisterDbg(LoRa_t *l, uint16_t address, uint8_t data)
+{
+    LoRa_WriteRegister(l, address, data);
+}
+#endif
+
 void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t len)
 {
     uint8_t pkt[7] = {
@@ -258,6 +305,17 @@ void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t len)
     uint8_t rx_pkt[7];
     SpiCmd(l, pkt, rx_pkt, sizeof(pkt));
     
+    // SX1262 requires STANDBY before SetPacketParams/WriteBuffer. When this
+    // is called from post-RX contexts (ACK builds, NAK paths, delayed
+    // discovery replies) the radio is in FS/RX and those SPI commands are
+    // rejected (cmd timeout), silently dropping the transmission. Same
+    // NVIC guidance pattern as LoRa_ApplyConfig() below.
+    HAL_NVIC_DisableIRQ(EXTI0_1_IRQn);
+    uint8_t sb_cmd[] = { CMD_SET_STANDBY, 0x00 };
+    uint8_t sb_rx[2];
+    SpiCmd(l, sb_cmd, sb_rx, sizeof(sb_cmd));
+    l->currentMode = LORA_MODE_STDBY;
+
     uint8_t buf[1 + 1 + 255];
     buf[0] = CMD_WRITE_BUFFER;
     buf[1] = 0x00;
@@ -274,6 +332,8 @@ void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t len)
     LoRa_ClearIrq(l, 0xFFFF);
     
     SpiCmd(l, tx_cmd, rx2, sizeof(tx_cmd));
+
+    HAL_NVIC_EnableIRQ(EXTI0_1_IRQn);
 
     l->currentMode = LORA_MODE_TX;
 }
