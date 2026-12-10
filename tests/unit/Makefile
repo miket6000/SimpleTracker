@@ -25,6 +25,7 @@ SOURCES := \
 	$(FIRMWARE)/Core/Src/lora_discovery.c \
 	$(FIRMWARE)/Core/Src/setting.c \
 	$(FIRMWARE)/Core/Src/task.c \
+	$(FIRMWARE)/Core/Src/task_lora_rx.c \
 	$(FIRMWARE)/Core/Src/uid.c
 
 OBJECTS := $(patsubst %.c,$(BUILD_DIR)/%.o,$(notdir $(SOURCES)))

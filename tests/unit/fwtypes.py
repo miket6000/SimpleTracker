@@ -88,6 +88,14 @@ class Firmware:
         lib.test_config_calls.restype = ctypes.c_int
         lib.test_rx_calls.argtypes = []
         lib.test_rx_calls.restype = ctypes.c_int
+        lib.test_set_rx_packet.argtypes = [ctypes.c_char_p, ctypes.c_uint8, ctypes.c_int8]
+        lib.test_set_rx_packet.restype = None
+        lib.test_new_lora.argtypes = []
+        lib.test_new_lora.restype = ctypes.c_void_p
+        lib.test_set_lora_events.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        lib.test_set_lora_events.restype = None
+        lib.test_get_lora_events.argtypes = [ctypes.c_void_p]
+        lib.test_get_lora_events.restype = ctypes.c_uint32
         lib.test_led_sequence_calls.argtypes = []
         lib.test_led_sequence_calls.restype = ctypes.c_int
         lib.test_reboot_count.argtypes = []
@@ -171,6 +179,7 @@ class Firmware:
         lib.processLoRaGpsTx.argtypes = [ctypes.POINTER(AppContext), ctypes.POINTER(GpsPacket)]
         lib.processLoRaRx.argtypes = [ctypes.POINTER(AppContext), ctypes.c_char_p, ctypes.c_uint8]
         lib.processGPSData.argtypes = [ctypes.POINTER(AppContext), ctypes.c_char_p]
+        lib.task_lora.argtypes = [ctypes.POINTER(AppContext), ctypes.c_void_p]
         for name in (
             "set_config",
             "get_config",

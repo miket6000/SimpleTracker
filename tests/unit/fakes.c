@@ -141,13 +141,42 @@ void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t length) {
   fake_tx_calls++;
 }
 void LoRa_Receive(LoRa_t *l, uint32_t timeout) { (void)l; (void)timeout; fake_rx_calls++; }
+
+/* Canned packet returned by the LoRa_ReadPacket fake (empty by default). */
+static uint8_t fake_rx_packet[128];
+static uint8_t fake_rx_packet_len = 0;
+static int8_t fake_rx_rssi = -60;
+
 uint8_t LoRa_ReadPacket(LoRa_t *l, uint8_t *buf, uint8_t maxLen, LoRaRxInfo_t *info) {
-  (void)l; (void)buf; (void)maxLen; (void)info; return 0;
+  (void)l;
+  uint8_t n = fake_rx_packet_len;
+  if (n > maxLen) n = maxLen;
+  if (n) memcpy(buf, fake_rx_packet, n);
+  if (info) {
+    info->length = n;
+    info->rssi = fake_rx_rssi;
+    info->snr = 0;
+  }
+  return n;
 }
 void LoRa_IrqHandler(LoRa_t *l) { (void)l; }
 
-/* In-memory half-word flash, addressed as byte offsets like the real driver. */
-Flash_Result flash_read(uint32_t address, uint16_t *data, uint8_t len) {
+/* Single static LoRa object for task-level tests (task_lora reads
+ * context->lora->events; Python must not mirror the struct). */
+static LoRa_t fake_lora;
+
+LoRa_t *test_new_lora(void) {
+  memset(&fake_lora, 0, sizeof(fake_lora));
+  return &fake_lora;
+}
+void test_set_lora_events(LoRa_t *lora, uint32_t mask) {
+  if (lora) lora->events = (LoRaEvent_t)mask;
+}
+uint32_t test_get_lora_events(LoRa_t *lora) {
+  return lora ? (uint32_t)lora->events : 0;
+}
+
+/* In-memory half-word flash, addressed as byte offsets like the real driver. */Flash_Result flash_read(uint32_t address, uint16_t *data, uint8_t len) {
   uint32_t index = address / 2;
   for (uint8_t i = 0; i < len; i++) {
     if (index + i >= sizeof(fake_flash) / sizeof(fake_flash[0])) return Flash_Err;
@@ -189,11 +218,20 @@ void test_reset_hal(void) {
   fake_tx_bw = 0;
   fake_config_calls = 0;
   fake_rx_calls = 0;
+  fake_rx_packet_len = 0;
+  fake_rx_rssi = -60;
+  fake_lora.events = (LoRaEvent_t)0;
   fake_led_sequence_calls = 0;
   fake_flash_last_write_address = 0;
   fake_flash_writes = 0;
 }
 void test_flash_reset(void) { flash_erase(); fake_flash_writes = 0; }
+void test_set_rx_packet(const uint8_t *data, uint8_t len, int8_t rssi) {
+  if (len > sizeof(fake_rx_packet)) len = sizeof(fake_rx_packet);
+  memcpy(fake_rx_packet, data, len);
+  fake_rx_packet_len = len;
+  fake_rx_rssi = rssi;
+}
 const char *test_print_output(void) { return fake_print_buffer; }
 void test_print_clear(void) { fake_print_len = 0; fake_print_buffer[0] = '\0'; }
 const uint8_t *test_tx_data(void) { return fake_tx_buffer; }
