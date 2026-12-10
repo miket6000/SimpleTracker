@@ -2,6 +2,7 @@
 #include "gps.h"
 #include "command.h"
 #include "commands.h"
+#include "dfu.h"
 #include "app_context.h"
 #include "setting.h"
 #include "filesystem.h"
@@ -76,6 +77,13 @@ void print_remote(void *parameter) {
 
 void reboot(void *parameter) {
   HAL_NVIC_SystemReset();
+}
+
+void dfu(void *parameter) {
+  (void)parameter;
+  // Reply first, then hand over to the ROM DFU bootloader (never returns).
+  print("OK");
+  dfu_enter_bootloader();
 }
 
 void transmit(void *parameter) {

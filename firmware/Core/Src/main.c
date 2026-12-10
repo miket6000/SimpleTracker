@@ -238,6 +238,7 @@ int main(void) {
   cmd_add("C", channel_switch, &appContext);
   //cmd_add("ERASE", erase_flash, NULL); 
   cmd_add("FACTORY", factory_reset, NULL);
+  cmd_add("DFU", dfu, NULL);
 #ifdef TEST_BUILD
   cmd_add("PING", ping_test, NULL);
   cmd_add("HELP", help, NULL);

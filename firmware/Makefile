@@ -88,6 +88,7 @@ Core/Src/led.c \
 Core/Src/led_sequences.c \
 Core/Src/power.c \
 Core/Src/commands.c \
+Core/Src/dfu.c \
 Core/Src/task.c \
 $(wildcard Core/Src/task_*.c) \
 Core/Src/event.c \
