@@ -161,6 +161,20 @@ uint8_t LoRa_ReadPacket(LoRa_t *l, uint8_t *buf, uint8_t maxLen, LoRaRxInfo_t *i
 }
 void LoRa_IrqHandler(LoRa_t *l) { (void)l; }
 
+/* IRQ-safe event take: on the host there is no interrupt concurrency, but
+ * keep the same read+clear semantics so tests exercise the logic. */
+uint32_t LoRa_TakeEvents(LoRa_t *l) {
+  uint32_t ev = (uint32_t)l->events;
+  l->events = (LoRaEvent_t)0;
+  return ev;
+}
+bool LoRa_TakeEvent(LoRa_t *l, uint32_t mask) {
+  bool taken = (l->events & (LoRaEvent_t)mask) != 0;
+  if (taken) l->events = (LoRaEvent_t)((uint32_t)l->events & ~mask);
+  return taken;
+}
+void LoRa_SetLdro(LoRa_t *l, uint8_t ldro) { (void)l; l->ldroEnabled = ldro ? 1 : 0; }
+
 /* Single static LoRa object for task-level tests (task_lora reads
  * context->lora->events; Python must not mirror the struct). */
 static LoRa_t fake_lora;

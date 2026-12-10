@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stm32f0xx_hal.h"
+#include <stdbool.h>
 #include <stdint.h>
 
 /* ================= LoRa Enums ================= */
@@ -152,4 +153,17 @@ void LoRa_Receive(LoRa_t *lora, uint32_t timeout_ms);
 uint8_t LoRa_ReadPacket(LoRa_t *l, uint8_t *buffer, uint8_t maxLen, LoRaRxInfo_t *info);
 
 void LoRa_IrqHandler(LoRa_t *lora);
+
+/* Atomically read-and-clear pending event bits, safe against the DIO1
+ * handler's non-atomic `events |= bit`. Without the guard, an event set
+ * between the main-loop read and the blind clear is silently lost; the
+ * radio is then left in STDBY with no re-arm, and the link dies until a
+ * USB command or reboot (bench-verified 2026-12-10). */
+uint32_t LoRa_TakeEvents(LoRa_t *l);
+bool LoRa_TakeEvent(LoRa_t *l, uint32_t mask);
+
+/* Explicit LDRO override: issues SetModulationParams with the requested
+ * low-data-rate-optimize bit. LoRa_ApplyConfig always auto-computes LDRO
+ * from SF/BW; use this only when the caller must force it (linktest). */
+void LoRa_SetLdro(LoRa_t *l, uint8_t ldro);
 

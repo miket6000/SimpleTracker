@@ -19,8 +19,11 @@ void task_lora(AppContext_t *context, void *param) {
   // never re-armed, so it went deaf after entering tracker mode (and even a
   // frame inside the window was never read).
 
-  // LoRa Rx Complete, collect packet, swap buffers, publish event
-  if (context->lora->events & LORA_EVENT_RX_DONE) {
+  // LoRa Rx Complete, collect packet, swap buffers, publish event.
+  // LoRa_TakeEvent clears the bit atomically BEFORE processing, so an event
+  // raised mid-processing survives for the next tick (a test-then-clear
+  // here used to lose it and strand the radio in STDBY with no re-arm).
+  if (LoRa_TakeEvent(context->lora, LORA_EVENT_RX_DONE)) {
 
     uint8_t len = LoRa_ReadPacket(context->lora, (uint8_t *)workingBuffer, LORA_MAX_MSG_LEN, &info);
     workingBuffer[len] = '\0';
@@ -40,20 +43,16 @@ void task_lora(AppContext_t *context, void *param) {
       eventQueue_push(newEvent);
     }
 
-    context->lora->events &= ~LORA_EVENT_RX_DONE;
     LoRa_Receive(context->lora, LORA_RX_TIMEOUT_MS);
   }
 
   // LoRa Rx Timeout, start again
-  else if (context->lora->events & LORA_EVENT_TIMEOUT) {
-    context->lora->events &= ~LORA_EVENT_TIMEOUT;
+  else if (LoRa_TakeEvent(context->lora, LORA_EVENT_TIMEOUT)) {
     LoRa_Receive(context->lora, LORA_RX_TIMEOUT_MS);
   }
 
   // LoRa transmission complete, push event for higher level handling
-  else if (context->lora->events & LORA_EVENT_TX_DONE) {
-    context->lora->events &= ~LORA_EVENT_TX_DONE;
-
+  else if (LoRa_TakeEvent(context->lora, LORA_EVENT_TX_DONE)) {
     Event_t txDoneEvent;
     txDoneEvent.type = EVENT_LORA_TX_DONE;
     txDoneEvent.data = NULL;

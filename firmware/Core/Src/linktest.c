@@ -11,7 +11,9 @@
 //   VER            build banner
 //   GET            current radio config
 //   CFG f|s|b|c|d|p|w|i|l|t <val>   freq/SF/BW/CR/power/preamble/sync/IQ/LDRO/CRC
-//                  applies immediately (ApplyConfig + restart RX)
+//                  applies immediately (ApplyConfig + restart RX). LDRO (l)
+//                  defaults to auto-computed from SF/BW; an explicit CFG l
+//                  overrides it (shown as l=<v>* in GET).
 //   TX <hex>       one raw burst (no UID prefix), single hex token
 //   TXTEST [n] [gap_ms]   stream the 64 B signature pattern (seq in bits 0-1)
 //   RX             one-shot blocking receive, hex + RSSI + SNR
@@ -37,6 +39,7 @@
 #include "lora.h"
 #include "config.h"
 #include "usb.h"
+#include "dfu.h"
 #include "app_context.h"
 #include "stm32f0xx_hal.h"
 #include "boot_common.h"
@@ -74,6 +77,7 @@ static struct {
   uint32_t freq;
   uint8_t  sf, bw, cr, power, preamble;
   uint8_t  crc, ldro, iq;
+  bool     ldroSet;   // true once the user overrides LDRO via CFG l
   uint8_t  syncWord[2];
 } lt = {
   .freq = 434000000UL, .sf = LORA_SF9, .bw = LORA_BW_62, .cr = LORA_CR_4_5,
@@ -163,8 +167,9 @@ static void lt_apply_and_restart(void) {
   l->preambleLength  = lt.preamble;
   l->crcEnabled      = lt.crc;
   l->txPower         = (LoRaTxPower_t)lt.power;
-  l->ldroEnabled     = lt.ldro;
 
+  // LDRO: LoRa_ApplyConfig auto-computes from SF/BW (and now sends the
+  // computed value in the same call). An explicit `CFG l` override wins.
   LoRa_ApplyConfig(l, lt.freq, lt.sf, lt.bw);
   LoRa_SetSyncWord(l, lt.syncWord[0], lt.syncWord[1]);
   if (lt.iq) {
@@ -177,6 +182,7 @@ static void lt_apply_and_restart(void) {
     v &= (uint8_t)~0x05;
     LoRa_WriteRegisterDbg(l, 0x0033, v);
   }
+  if (lt.ldroSet) LoRa_SetLdro(l, lt.ldro);
   LoRa_Receive(l, 5000);
 }
 
@@ -195,7 +201,8 @@ static void lt_get(void *parameter) {
   print(" p="); lt_u32(lt.preamble);
   print(" w="); lt_hex16(((uint16_t)lt.syncWord[0] << 8) | lt.syncWord[1]);
   print(" i="); lt_u32(lt.iq);
-  print(" l="); lt_u32(lt.ldro);
+  print(" l="); lt_u32(lt_lora->ldroEnabled);   // effective LDRO (auto unless overridden)
+  if (lt.ldroSet) { print("*"); }
   print(" t="); lt_u32(lt.crc);
   print("\n");
 }
@@ -223,7 +230,7 @@ static void lt_cfg(void *parameter) {
       break;
     }
     case 'i': if (v <= 1) lt.iq = (uint8_t)v; else ok = false; break;
-    case 'l': if (v <= 1) lt.ldro = (uint8_t)v; else ok = false; break;
+    case 'l': if (v <= 1) { lt.ldro = (uint8_t)v; lt.ldroSet = true; } else ok = false; break;
     case 't': if (v <= 1) lt.crc = (uint8_t)v; else ok = false; break;
     default: ok = false;
   }
@@ -400,6 +407,13 @@ static void lt_reboot(void *parameter) {
   HAL_NVIC_SystemReset();
 }
 
+static void lt_dfu(void *parameter) {
+  (void)parameter;
+  // Reply first, then hand over to the ROM DFU bootloader (never returns).
+  print("OK");
+  dfu_enter_bootloader();
+}
+
 // ---------- main-loop services ----------
 
 void linktest_tick(void) {
@@ -407,9 +421,11 @@ void linktest_tick(void) {
 
   LoRa_t *l = lt_lora;
 
-  // atomic-ish event drain (byte reads atomic on M0)
-  uint8_t ev = l->events;
-  l->events = 0;
+  // atomic event take (read+clear inside a critical section): a blind
+  // `ev = events; events = 0;` used to lose an event set by the DIO1
+  // handler between the read and the clear, stalling the TX scheduler and
+  // stranding the radio in STDBY (bench-verified 2026-12-10).
+  uint32_t ev = LoRa_TakeEvents(l);
 
   if (ev & LORA_EVENT_RX_DONE) {
     uint8_t len = LoRa_ReadPacket(l, lt_rxFrameBuf, LORA_MAX_MSG_LEN, &lt_info);
@@ -500,4 +516,5 @@ static void lt_register_commands(void) {
   cmd_add("STAT",   lt_stat, NULL);
   cmd_add("RST",    lt_reset, NULL);
   cmd_add("REBOOT", lt_reboot, NULL);
+  cmd_add("DFU",    lt_dfu, NULL);
 }

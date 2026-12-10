@@ -80,8 +80,9 @@ Core/Src/command.c \
 
 ifeq ($(APP_LINKTEST),1)
 # comms-band debug firmware: GPS/LED/settings/tasks/arbitration excluded,
-# dedicated runtime-configurable debug console (linktest.c)
-C_SOURCES += Core/Src/linktest.c Core/Src/task_usb.c
+# dedicated runtime-configurable debug console (linktest.c). dfu.c provides
+# the DFU escape hatch so flashing stays hands-free while a unit runs LT.
+C_SOURCES += Core/Src/linktest.c Core/Src/task_usb.c Core/Src/dfu.c
 else
 C_SOURCES += \
 Core/Src/led.c \

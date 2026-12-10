@@ -52,11 +52,20 @@ static void WaitBusy(LoRa_t *l) {
 }
 
 static void SpiCmd(LoRa_t *l, uint8_t *tx, uint8_t *rx, uint16_t len) {
+    // The DIO1 EXTI handler (LoRa_IrqHandler) drives the same SPI bus. An
+    // interrupt landing inside a transaction garbles both command streams
+    // and can misread IRQ status -> lost TX_DONE/RX_DONE -> radio stranded
+    // in STDBY (bench-verified 2026-12-10). Make every transaction atomic
+    // w.r.t. it. Radio commands are atomic per transaction, so the handler
+    // running BETWEEN two SpiCmds is fine — callers no longer need wider
+    // guards (and the old outer guards in ApplyConfig/Transmit are gone).
+    __disable_irq();
     WaitBusy(l);
     NSS_Low(l);
     HAL_SPI_TransmitReceive(l->hspi, tx, rx, len, HAL_MAX_DELAY);
     NSS_High(l);
     WaitBusy(l);
+    __enable_irq();
     
 #ifdef DEBUG_LORA
     print("CMDW\t");
@@ -177,10 +186,9 @@ void LoRa_SetFrequency(LoRa_t *l, uint32_t freq_hz)
 
 void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
 {
-    // Disable the DIO1 EXTI while reconfiguring to prevent the ISR from
-    // firing (e.g. a timeout when we abort RX with SET_STANDBY) and
-    // re-entering the SPI bus mid-transaction, which corrupts commands.
-    HAL_NVIC_DisableIRQ(EXTI0_1_IRQn);
+    // Each SPI transaction is guarded against the DIO1 handler inside
+    // SpiCmd; radio commands are atomic per transaction, so the handler
+    // may run safely between them.
 
     // SX1262 requires STDBY mode before changing modulation/frequency params
     uint8_t cmd[] = { CMD_SET_STANDBY, 0x00 };
@@ -201,18 +209,12 @@ void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
     uint8_t rx0[2];
     SpiCmd(l, type, rx0, sizeof(type));
 
-    uint8_t mod[5] = {
-        CMD_SET_MODULATION_PARAMS,
-        l->spreadingFactor,
-        l->bandwidth,
-        l->codingRate,
-        l->ldroEnabled ? 0x01 : 0x00  // low-data-rate optimize (long symbol time)
-    };
-
-    uint8_t rx1[5];
-    SpiCmd(l, mod, rx1, sizeof(mod));
-
-    // LDRO (low data rate optimize): auto-compute from symbol time.
+    // LDRO (low data rate optimize): auto-compute from symbol time BEFORE
+    // SetModulationParams is built, so the computed value reaches the radio
+    // in this call. (It used to be computed after the command was sent, so
+    // the radio ran one ApplyConfig behind — on the v1 boot path that meant
+    // LDRO=0 at SF9/BW62.5 and ~1 corrupted byte in every frame until the
+    // next config switch; bench-verified 2026-12-10.)
     // Bench-verified 2026-11-08 with corruption map firmware: at SF9/BW62.5
     // (symbol 8.19 ms) every received frame carried 1-5 corrupted bytes with
     // LDRO disabled; identical units at SF7/SF8/SF9-BW125 (symbol <= 4.1 ms)
@@ -230,6 +232,17 @@ void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
     else                                           bw_hz = 125000UL;   // incl. the 0x08 alias pair (10.4k/20.8k mis-mapped in enum)
     sym_us = ((1UL << l->spreadingFactor) * 1000000UL) / bw_hz;
     l->ldroEnabled = (sym_us >= 8100UL) ? 1 : 0;  // 2^9/62.5k = 8192 us
+
+    uint8_t mod[5] = {
+        CMD_SET_MODULATION_PARAMS,
+        l->spreadingFactor,
+        l->bandwidth,
+        l->codingRate,
+        l->ldroEnabled ? 0x01 : 0x00  // low-data-rate optimize (long symbol time)
+    };
+
+    uint8_t rx1[5];
+    SpiCmd(l, mod, rx1, sizeof(mod));
 
     uint8_t pkt[7] = {
         CMD_SET_PACKET_PARAMS,
@@ -259,15 +272,13 @@ void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
     LoRa_WriteRegister(l, 0x08D8, tmp | 0x1E);
 
     // Clear any IRQ the SX1262 raised during the transition (e.g. RX timeout
-    // from the aborted receive) so DIO1 is de-asserted before we re-enable
-    // the EXTI, preventing a spurious interrupt with stale state.
+    // from the aborted receive) so DIO1 is de-asserted, and atomically
+    // discard the stale event bits they fed into the software queue.
     LoRa_ClearIrq(l, 0xFFFF);
-    l->events = 0;
+    LoRa_TakeEvent(l, 0xFFFFFFFFu);
 
-    // Clear the EXTI pending bit in case DIO1 pulsed while we were disabled,
-    // then re-enable the interrupt.
+    // Clear the EXTI pending bit in case DIO1 pulsed during reconfig.
     __HAL_GPIO_EXTI_CLEAR_IT(l->dio1_pin);
-    HAL_NVIC_EnableIRQ(EXTI0_1_IRQn);
 }
 
 // Set the LoRa sync word (two bytes at registers 0x0740..0x0741).
@@ -308,9 +319,7 @@ void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t len)
     // SX1262 requires STANDBY before SetPacketParams/WriteBuffer. When this
     // is called from post-RX contexts (ACK builds, NAK paths, delayed
     // discovery replies) the radio is in FS/RX and those SPI commands are
-    // rejected (cmd timeout), silently dropping the transmission. Same
-    // NVIC guidance pattern as LoRa_ApplyConfig() below.
-    HAL_NVIC_DisableIRQ(EXTI0_1_IRQn);
+    // rejected (cmd timeout), silently dropping the transmission.
     uint8_t sb_cmd[] = { CMD_SET_STANDBY, 0x00 };
     uint8_t sb_rx[2];
     SpiCmd(l, sb_cmd, sb_rx, sizeof(sb_cmd));
@@ -328,12 +337,10 @@ void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t len)
 
     uint8_t tx_cmd[] = { CMD_SET_TX, 0x00, 0x00, 0x00 };
     uint8_t rx2[4];
-    
-    LoRa_ClearIrq(l, 0xFFFF);
-    
-    SpiCmd(l, tx_cmd, rx2, sizeof(tx_cmd));
 
-    HAL_NVIC_EnableIRQ(EXTI0_1_IRQn);
+    LoRa_ClearIrq(l, 0xFFFF);
+
+    SpiCmd(l, tx_cmd, rx2, sizeof(tx_cmd));
 
     l->currentMode = LORA_MODE_TX;
 }
@@ -470,3 +477,48 @@ void LoRa_IrqHandler(LoRa_t *l)
     LoRa_ClearIrq(l, irq);
     l->irqPending = 1;
 }
+
+/* ================= IRQ-safe event take / LDRO override ================= */
+
+/* Drain-all flavour is only used by the linktest bench loop; task_lora
+ * takes events per-mask. Guarded to keep the 31K v1 image in budget. */
+#ifdef APP_LINKTEST
+uint32_t LoRa_TakeEvents(LoRa_t *l)
+{
+    uint32_t ev;
+    __disable_irq();
+    ev = (uint32_t)l->events;
+    l->events = (LoRaEvent_t)0;
+    __enable_irq();
+    return ev;
+}
+#endif /* APP_LINKTEST */
+
+bool LoRa_TakeEvent(LoRa_t *l, uint32_t mask)
+{
+    bool taken;
+    __disable_irq();
+    taken = (l->events & (LoRaEvent_t)mask) != 0;
+    if (taken) {
+        l->events = (LoRaEvent_t)((uint32_t)l->events & ~mask);
+    }
+    __enable_irq();
+    return taken;
+}
+
+/* Only the linktest bench image exposes an explicit LDRO override. */
+#ifdef APP_LINKTEST
+void LoRa_SetLdro(LoRa_t *l, uint8_t ldro)
+{
+    uint8_t mod[5] = {
+        CMD_SET_MODULATION_PARAMS,
+        l->spreadingFactor,
+        l->bandwidth,
+        l->codingRate,
+        ldro ? 0x01 : 0x00
+    };
+    uint8_t rx[sizeof(mod)];
+    SpiCmd(l, mod, rx, sizeof(mod));
+    l->ldroEnabled = ldro ? 1 : 0;
+}
+#endif /* APP_LINKTEST */
