@@ -8,7 +8,7 @@
 - Common developer commands are wrapped by `just`. Install `just` (Debian/Ubuntu: `sudo apt install just`) and run `just --list`. Recipes:
   - `just setup` — install the ARM toolchain and programming/debugging tools.
   - `just build` / `just build test="1"` — clean firmware build, optionally `TEST=1`.
-  - `just flash` / `just flash-test` — build and flash over DFU (enter DFU with the `DFU` serial command on units running the Dec 2026 image; BOOT strap is the one-time fallback, see "To flash" below).
+  - `just flash` / `just flash-test` — build and flash **every attached tracker** over ROM DFU via `tools/dfu_flash.py` (serial `DFU` command → `dfu-util -p <path>` → per-port hub power cycle → UID verification; `--uid <serial>` targets one unit). BOOT strap is the one-time fallback.
   - `just test` — build the host test library and run unit tests.
   - `just test-setup` — install pytest/pyserial into the user site-packages.
   - `just test-hil --hub-location=1-2 --hub-ports=1,2` — HIL smoke/power-cycle tests.

@@ -14,13 +14,15 @@ setup:
 build test="0":
     cd firmware && make clean && make TEST={{test}}
 
-# Build and flash release firmware over DFU.
-flash test="0": (build test)
-    cd firmware && make program
+# Build release firmware and flash every attached tracker over ROM DFU:
+# serial DFU command + dfu-util + per-port hub power cycle (no BOOT strap).
+# Flash a single unit with: just flash --uid d0f85e68
+flash *args: (build "0")
+    @python3 tools/dfu_flash.py --bin firmware/build/firmware.bin {{args}}
 
-# Build and flash a TEST_BUILD image over DFU.
-flash-test: (build "1")
-    cd firmware && make program
+# Build a TEST_BUILD image and flash it over ROM DFU.
+flash-test *args: (build "1")
+    @python3 tools/dfu_flash.py --bin firmware/build/firmware.bin {{args}}
 
 # Install Python test dependencies.
 test-setup:

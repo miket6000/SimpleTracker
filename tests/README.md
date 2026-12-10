@@ -21,6 +21,10 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="cafe", ATTR{idProduct}=="4000", MODE="0666", 
 
 # WCH CH335F switched hub (VID 1a86, PID 8094)
 SUBSYSTEM=="usb", ATTR{idVendor}=="1a86", ATTR{idProduct}=="8094", MODE="0666"
+
+# ST ROM DFU bootloader (VID 0483, PID df11) — used by tools/dfu_flash.py
+SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="df11", MODE="0666", GROUP="dialout"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="df11", ENV{ID_MM_DEVICE_IGNORE}="1"
 ```
 
 Then `sudo udevadm control --reload-rules && sudo udevadm trigger`. If your
