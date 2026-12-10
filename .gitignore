@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/unit/build/
+artifacts/
+
+# firmware build outputs
+firmware/build/
+firmware/build_linktest/
+firmware/build_ltapp/
+firmware/build_bl/
+firmware/logs/
+firmware/openocd.pid

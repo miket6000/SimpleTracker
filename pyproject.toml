@@ -1,0 +1,11 @@
+[tool.pytest.ini_options]
+# Unit tests run by default. HIL/radio/GPS tests need real hardware and are
+# opt-in with an explicit -m selector (e.g. -m hil, -m radio, -m gps).
+addopts = "-m 'not hil and not radio and not gps'"
+testpaths = ["tests"]
+markers = [
+    "hil: hardware-in-the-loop test; needs a tracker on a switched hub port",
+    "radio: test that uses the LoRa link between two trackers",
+    "gps: test that requires a real GPS fix (release firmware and satellites)",
+    "slow: test with a long runtime (power cycles or GNSS acquisition)",
+]

@@ -1,0 +1,9 @@
+# Host-side test dependencies. The firmware toolchain is installed separately
+# with `make setup` (see the root AGENTS.md).
+pytest>=7
+pytest-timeout>=2
+pyserial>=3.5
+
+# `uhubctl` is a system package, not a pip package:
+#   sudo apt install uhubctl
+# The CH335F hub is VID 1a86 / PID 8094; see tests/README.md for the udev rule.
