@@ -40,6 +40,7 @@ uint32_t HAL_GetUIDw2(void) { return fake_uid[2]; }
 
 void HAL_NVIC_SystemReset(void) { fake_reboot_count++; }
 void Error_Handler(void) { }
+void HAL_Delay(uint32_t ms) { (void)ms; }
 
 /* dfu.c is not compiled into the host build; the command handler calls this
  * fake so tests can assert the DFU handover was requested. */

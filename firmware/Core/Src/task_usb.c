@@ -3,6 +3,8 @@
 #include "app_context.h"
 #ifdef APP_LINKTEST
 #include "command.h"
+#else
+#include "v2proto.h"
 #endif
 
 void task_usb(AppContext_t *context)
@@ -24,8 +26,16 @@ void task_usb(AppContext_t *context)
         }
     }
 #else
-    // Phase 2.1 installs the v2 binary RX dispatcher here (v2proto).
-    // Until then received bytes are ignored: the device "responds only to
-    // garbage" between Phase 2.0 and 2.1 by design (migration plan).
+    // Phase 2.1: the v2 binary protocol. Drain CDC bytes into the framer
+    // (run-to-completion in the main loop, never from an IRQ), then flush
+    // the TX ring.
+    uint8_t buf[64];
+    while (tud_cdc_available())
+    {
+        uint32_t count = tud_cdc_read(buf, sizeof(buf));
+        if (count == 0) break;
+        v2_usb_rx(context, buf, count);
+    }
+    v2_flush();
 #endif
 }

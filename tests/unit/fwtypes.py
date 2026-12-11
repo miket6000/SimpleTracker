@@ -44,7 +44,6 @@ class AppContext(ctypes.Structure):
         ("rssi", ctypes.c_int16),
         ("loraRxLen", ctypes.c_uint8),
         ("mode", ctypes.c_uint8),
-        ("usb", ctypes.c_void_p),
         ("voltage", ctypes.c_uint16),
         ("pendingFreq", ctypes.c_uint32),
         ("pendingSF", ctypes.c_uint8),

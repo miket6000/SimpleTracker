@@ -23,6 +23,7 @@ typedef struct {
 #define UART_CLEAR_OREF      0
 
 uint32_t HAL_GetTick(void);
+void HAL_Delay(uint32_t ms);
 uint32_t HAL_GetUIDw0(void);
 uint32_t HAL_GetUIDw1(void);
 uint32_t HAL_GetUIDw2(void);

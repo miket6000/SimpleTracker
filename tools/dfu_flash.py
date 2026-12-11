@@ -58,6 +58,29 @@ DFU_ADDRESS = "0x08000000"
 UID_PATTERN: Pattern[str] = re.compile(r"^[0-9a-f]{8}$")
 SYSFS_USB = Path("/sys/bus/usb/devices")
 
+# V2 binary DFU_BOOT frame (bench extension opcode 0xF0, v2proto.h). The v1
+# ASCII "DFU" command died with the parser in Phase 2.0; units running a V2
+# image are put into the ROM DFU with this frame instead.
+V2_SYNC = b"\xA5\x5A"
+
+
+def crc16_usb(data: bytes) -> int:
+    crc = 0xFFFF
+    tab = (0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50A5, 0x60C6, 0x70E7,
+           0x8108, 0x9129, 0xA14A, 0xB16B, 0xC18C, 0xD1AD, 0xE1CE, 0xF1EF)
+    for b in data:
+        crc ^= b << 8
+        for _ in range(2):
+            crc = ((crc << 4) & 0xFFFF) ^ tab[(crc >> 12) & 0xF]
+    return crc
+
+
+def v2_dfu_boot_frame() -> bytes:
+    """CMD frame, SEQ 0, payload [0xF0]. CRC covers VER..payload end."""
+    body = bytes([0x02, 0x01, 0x00, 0x00, 0x01, 0x00, 0xF0])
+    c = crc16_usb(body)
+    return V2_SYNC + body + bytes([c & 0xFF, c >> 8])
+
 _UHUBCTL_FALLBACKS = (
     str(Path.home() / ".local" / "bin" / "uhubctl"),
     "/usr/sbin/uhubctl",
@@ -187,14 +210,24 @@ def cdc_is_live(port) -> bool:
     return probe_uid(str(getattr(port, "device", "")), timeout=1.0) is not None
 
 
-def enter_dfu(port_path: str) -> str:
-    """Send the ``DFU`` command; returns the reply (empty when it races the
-    disconnect, which is fine — the df11 enumeration is the real check)."""
+def enter_dfu(port_path: str, device_path: str) -> str:
+    """Put a unit into ROM DFU.
+
+    V2 images need the binary DFU_BOOT frame; pre-2.0 images answer the v1
+    ASCII ``DFU`` command. Both are tried - the df11 enumeration at this
+    unit's USB location is the real check, so a silent non-v2 device (Phase
+    2.0 build without the opcode) simply falls through to the fallback.
+    """
     try:
         with serial.Serial(port_path, timeout=2.0) as ser:
             ser.reset_input_buffer()
-            ser.write(b"DFU\n")
+            ser.write(v2_dfu_boot_frame())
             ser.flush()
+            time.sleep(0.5)
+            # Not yet in DFU? Try the v1 ASCII escape hatch.
+            if wait_for_dfu(device_path, 0.5) is None:
+                ser.write(b"DFU\n")
+                ser.flush()
             return ser.read(16).decode("ascii", errors="replace").strip()
     except Exception as exc:
         log(f"  serial read failed after DFU ({type(exc).__name__}) — expected")
@@ -276,7 +309,7 @@ def flash_unit(target: Target, binary: Path, uhubctl: str, use_sudo: bool) -> No
                 f"unit {target.uid} has no live CDC node to receive the DFU command"
             )
         log("  sending DFU command")
-        reply = enter_dfu(str(fresh[0].device))
+        reply = enter_dfu(str(fresh[0].device), target.device_path)
         if reply:
             log(f"  DFU reply: {reply!r}")
         dfu_serial = wait_for_dfu(target.device_path, 10.0)

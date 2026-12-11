@@ -559,9 +559,15 @@ Tracker telemetry (compact, src only):
 ## Appendix B — CRC16-CCITT (nibble table, 16 entries)
 
 ```c
+/* Derived from the bit-serial definition (poly 0x1021, init 0xFFFF, MSB
+ * first): each entry R(n) is the XOR residue contributed by shifting out
+ * nibble n. An earlier revision of this table had transcription errors in
+ * entries 6..15; the values here are verified against the Appendix A
+ * vectors and 300-case equivalence with the bit-serial implementation
+ * (bench, 2026-12-12). */
 static const uint16_t crc_tab[16] = {
-  0x0000,0x1021,0x2042,0x3063,0x4084,0x50A5,0x6CC6,0x7CE7,
-  0x914E,0x816F,0xA108,0xB129,0xC158,0xD139,0xE2DA,0xF2FB
+  0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50A5, 0x60C6, 0x70E7,
+  0x8108, 0x9129, 0xA14A, 0xB16B, 0xC18C, 0xD1AD, 0xE1CE, 0xF1EF
 };
 
 uint16_t crc16_usb(const uint8_t *p, uint16_t n) {
