@@ -9,13 +9,11 @@
 #include "led.h"
 #include "lora.h"
 #include "spi.h"
-#include "tim.h"
 #include "usart.h"
 #include "usb.h"
 
 UART_HandleTypeDef huart2;
 SPI_HandleTypeDef hspi1;
-TIM_HandleTypeDef htim16;
 
 static uint32_t fake_tick = 0;
 static uint32_t fake_uid[3] = {1, 2, 3};

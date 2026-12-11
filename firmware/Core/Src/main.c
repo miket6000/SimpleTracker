@@ -19,7 +19,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "spi.h"
-#include "tim.h"
 #include "usart.h"
 #include "gpio.h"
 #include "adc.h"
@@ -169,7 +168,6 @@ int main(void) {
   boot_breadcrumb(4);  /* GPIO+SPI+USB PCD init done */
 #ifndef APP_LINKTEST
   MX_USART2_UART_Init();
-  MX_TIM16_Init();
   MX_ADC_Init();
 #endif
   /* USER CODE BEGIN 2 */

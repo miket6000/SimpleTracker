@@ -1,5 +1,5 @@
 #include "task.h"
-#include "tim.h"
+#include "main.h"  // HAL_GetTick
 #ifdef UNIT_TEST
 #include <string.h>
 #endif
