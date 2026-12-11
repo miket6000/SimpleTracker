@@ -178,7 +178,9 @@ void LoRa_Init(LoRa_t *lora);
 void LoRa_Reset(LoRa_t *lora);
 
 void LoRa_SetFrequency(LoRa_t *lora, uint32_t freq_hz);
-void LoRa_ApplyConfig(LoRa_t *lora, uint32_t freq, uint8_t sf, uint8_t bw);
+/* Phase 3.4: applies the config; returns false (radio untouched) when the
+   sf/bw pair is outside the modulation envelope (lora_envelope_ok). */
+bool LoRa_ApplyConfig(LoRa_t *lora, uint32_t freq, uint8_t sf, uint8_t bw);
 void LoRa_SetSyncWord(LoRa_t *lora, uint8_t msb, uint8_t lsb);
 uint8_t LoRa_ReadRegisterDbg(LoRa_t *lora, uint16_t address);
 void LoRa_WriteRegisterDbg(LoRa_t *lora, uint16_t address, uint8_t data);

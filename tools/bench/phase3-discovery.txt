@@ -505,3 +505,56 @@ PASS  malformed PAIR_CMD -> NAK observed
 PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
 PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
 phase3.3 bench: 9/9 checks passed
+--- cell SF10/BW62.5 A->B: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=181 txdone=181 to=0 cap=0 txtest: 19 left gap=300
+    rx: rx=181 printed=181 txreq=0 txdone=0 to=0 cap=181 txtest: off
+    MAP: MAP n=182 clean=8 corrupt=0 mismatch=0 rssi=-35..-35 snr=10..11
+    FAIL: req=181 rx=181 loss=0.00% corrupt=0
+--- cell SF10/BW62.5 B->A: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=181 txdone=180 to=0 cap=0 txtest: 19 left gap=300
+    rx: rx=181 printed=181 txreq=0 txdone=0 to=0 cap=181 txtest: 17 left gap=300
+    MAP: MAP n=181 clean=8 corrupt=0 mismatch=0 rssi=-34..-34 snr=9..10
+    FAIL: req=181 rx=181 loss=0.00% corrupt=0
+--- cell SF11/BW125 A->B: 200 frames, gap 100 ms ---
+--- cell SF10/BW62.5 A->B: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=181 txdone=180 to=0 cap=0 txtest: 19 left gap=300
+    rx: rx=181 printed=181 txreq=0 txdone=0 to=0 cap=181 txtest: 15 left gap=300
+    MAP: MAP n=182 clean=8 corrupt=0 mismatch=0 rssi=-35..-35 snr=11..11
+    FAIL: req=181 rx=181 loss=0.00% corrupt=0
+--- cell SF10/BW62.5 B->A: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=181 txdone=180 to=0 cap=0 txtest: 19 left gap=300
+    rx: rx=181 printed=181 txreq=0 txdone=0 to=0 cap=181 txtest: 17 left gap=300
+    MAP: MAP n=181 clean=8 corrupt=0 mismatch=0 rssi=-34..-33 snr=9..10
+    FAIL: req=181 rx=181 loss=0.00% corrupt=0
+--- cell SF11/BW125 A->B: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=198 txdone=197 to=0 cap=0 txtest: 2 left gap=300
+    rx: rx=198 printed=198 txreq=0 txdone=0 to=0 cap=198 txtest: 15 left gap=300
+    MAP: MAP n=198 clean=8 corrupt=0 mismatch=0 rssi=-35..-34 snr=8..9
+    FAIL: req=198 rx=198 loss=0.00% corrupt=0
+--- cell SF11/BW125 B->A: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=198 txdone=197 to=0 cap=0 txtest: 2 left gap=300
+    rx: rx=197 printed=197 txreq=0 txdone=0 to=0 cap=197 txtest: off
+    MAP: MAP n=198 clean=8 corrupt=0 mismatch=0 rssi=-33..-33 snr=7..8
+    FAIL: req=198 rx=197 loss=0.51% corrupt=0
+phase3.4 floor cells: FAIL
+--- cell SF10/BW62.5 A->B: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=200 txdone=200 to=0 cap=0 txtest: off
+    rx: rx=200 printed=200 txreq=0 txdone=0 to=0 cap=200 txtest: off
+    MAP: MAP n=200 clean=8 corrupt=0 mismatch=0 rssi=-36..-35 snr=8..9
+    PASS: req=200 rx=200 loss=0.00% corrupt=0
+--- cell SF10/BW62.5 B->A: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=200 txdone=200 to=0 cap=0 txtest: off
+    rx: rx=200 printed=200 txreq=0 txdone=0 to=0 cap=200 txtest: off
+    MAP: MAP n=200 clean=8 corrupt=0 mismatch=0 rssi=-34..-33 snr=8..8
+    PASS: req=200 rx=200 loss=0.00% corrupt=0
+--- cell SF11/BW125 A->B: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=200 txdone=200 to=7 cap=0 txtest: off
+    rx: rx=200 printed=200 txreq=0 txdone=0 to=7 cap=200 txtest: off
+    MAP: MAP n=200 clean=8 corrupt=0 mismatch=0 rssi=-34..-34 snr=8..8
+    PASS: req=200 rx=200 loss=0.00% corrupt=0
+--- cell SF11/BW125 B->A: 200 frames, gap 100 ms ---
+    tx: rx=0 printed=0 txreq=200 txdone=200 to=7 cap=0 txtest: off
+    rx: rx=200 printed=200 txreq=0 txdone=0 to=7 cap=200 txtest: off
+    MAP: MAP n=200 clean=8 corrupt=0 mismatch=0 rssi=-33..-33 snr=8..8
+    PASS: req=200 rx=200 loss=0.00% corrupt=0
+phase3.4 floor cells: PASS

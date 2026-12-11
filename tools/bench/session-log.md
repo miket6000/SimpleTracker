@@ -44,9 +44,43 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31740
-Erase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  12%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  25%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  38%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[============             ]  51%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  64%        20480 bytesErase   	[=================        ]  70%        22528 bytesErase   	[===================      ]  77%        24576 bytesErase   	[====================     ]  83%        26624 bytesErase   	[======================   ]  90%        28672 bytesErase   	[======================== ]  96%        30720 bytesErase   	[=========================] 100%        31740 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  12%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  25%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  38%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[============             ]  51%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  64%        20480 bytes
+Erase   	[=================        ]  70%        22528 bytes
+Erase   	[===================      ]  77%        24576 bytes
+Erase   	[====================     ]  83%        26624 bytes
+Erase   	[======================   ]  90%        28672 bytes
+Erase   	[======================== ]  96%        30720 bytes
+Erase   	[=========================] 100%        31740 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  12%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  25%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  38%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[============             ]  51%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  64%        20480 bytesDownload	[=================        ]  70%        22528 bytesDownload	[===================      ]  77%        24576 bytesDownload	[====================     ]  83%        26624 bytesDownload	[======================   ]  90%        28672 bytesDownload	[======================== ]  96%        30720 bytesDownload	[=========================] 100%        31740 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  12%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  25%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  38%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[============             ]  51%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  64%        20480 bytes
+Download	[=================        ]  70%        22528 bytes
+Download	[===================      ]  77%        24576 bytes
+Download	[====================     ]  83%        26624 bytes
+Download	[======================   ]  90%        28672 bytes
+Download	[======================== ]  96%        30720 bytes
+Download	[=========================] 100%        31740 bytes
 Download done.
 File downloaded successfully
 ## 2026-11-07 22:02 — VARIANT MATRIX (one variable at a time)
@@ -85,9 +119,43 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31736
-Erase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  12%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  25%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  38%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[============             ]  51%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  64%        20480 bytesErase   	[=================        ]  70%        22528 bytesErase   	[===================      ]  77%        24576 bytesErase   	[====================     ]  83%        26624 bytesErase   	[======================   ]  90%        28672 bytesErase   	[======================== ]  96%        30720 bytesErase   	[=========================] 100%        31736 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  12%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  25%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  38%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[============             ]  51%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  64%        20480 bytes
+Erase   	[=================        ]  70%        22528 bytes
+Erase   	[===================      ]  77%        24576 bytes
+Erase   	[====================     ]  83%        26624 bytes
+Erase   	[======================   ]  90%        28672 bytes
+Erase   	[======================== ]  96%        30720 bytes
+Erase   	[=========================] 100%        31736 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  12%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  25%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  38%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[============             ]  51%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  64%        20480 bytesDownload	[=================        ]  70%        22528 bytesDownload	[===================      ]  77%        24576 bytesDownload	[====================     ]  83%        26624 bytesDownload	[======================   ]  90%        28672 bytesDownload	[======================== ]  96%        30720 bytesDownload	[=========================] 100%        31736 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  12%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  25%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  38%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[============             ]  51%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  64%        20480 bytes
+Download	[=================        ]  70%        22528 bytes
+Download	[===================      ]  77%        24576 bytes
+Download	[====================     ]  83%        26624 bytes
+Download	[======================   ]  90%        28672 bytes
+Download	[======================== ]  96%        30720 bytes
+Download	[=========================] 100%        31736 bytes
 Download done.
 File downloaded successfully
 dfu-util -a 0 -D build/firmware.bin -s 0x08000000
@@ -114,9 +182,43 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31736
-Erase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  12%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  25%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  38%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[============             ]  51%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  64%        20480 bytesErase   	[=================        ]  70%        22528 bytesErase   	[===================      ]  77%        24576 bytesErase   	[====================     ]  83%        26624 bytesErase   	[======================   ]  90%        28672 bytesErase   	[======================== ]  96%        30720 bytesErase   	[=========================] 100%        31736 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  12%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  25%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  38%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[============             ]  51%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  64%        20480 bytes
+Erase   	[=================        ]  70%        22528 bytes
+Erase   	[===================      ]  77%        24576 bytes
+Erase   	[====================     ]  83%        26624 bytes
+Erase   	[======================   ]  90%        28672 bytes
+Erase   	[======================== ]  96%        30720 bytes
+Erase   	[=========================] 100%        31736 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  12%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  25%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  38%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[============             ]  51%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  64%        20480 bytesDownload	[=================        ]  70%        22528 bytesDownload	[===================      ]  77%        24576 bytesDownload	[====================     ]  83%        26624 bytesDownload	[======================   ]  90%        28672 bytesDownload	[======================== ]  96%        30720 bytesDownload	[=========================] 100%        31736 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  12%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  25%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  38%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[============             ]  51%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  64%        20480 bytes
+Download	[=================        ]  70%        22528 bytes
+Download	[===================      ]  77%        24576 bytes
+Download	[====================     ]  83%        26624 bytes
+Download	[======================   ]  90%        28672 bytes
+Download	[======================== ]  96%        30720 bytes
+Download	[=========================] 100%        31736 bytes
 Download done.
 File downloaded successfully
 ===== VARIANT 1 battery (critical-section OFF, standby fix ON) =====
@@ -219,9 +321,43 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31736
-Erase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  12%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  25%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  38%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[============             ]  51%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  64%        20480 bytesErase   	[=================        ]  70%        22528 bytesErase   	[===================      ]  77%        24576 bytesErase   	[====================     ]  83%        26624 bytesErase   	[======================   ]  90%        28672 bytesErase   	[======================== ]  96%        30720 bytesErase   	[=========================] 100%        31736 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  12%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  25%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  38%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[============             ]  51%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  64%        20480 bytes
+Erase   	[=================        ]  70%        22528 bytes
+Erase   	[===================      ]  77%        24576 bytes
+Erase   	[====================     ]  83%        26624 bytes
+Erase   	[======================   ]  90%        28672 bytes
+Erase   	[======================== ]  96%        30720 bytes
+Erase   	[=========================] 100%        31736 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  12%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  25%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  38%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[============             ]  51%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  64%        20480 bytesDownload	[=================        ]  70%        22528 bytesDownload	[===================      ]  77%        24576 bytesDownload	[====================     ]  83%        26624 bytesDownload	[======================   ]  90%        28672 bytesDownload	[======================== ]  96%        30720 bytesDownload	[=========================] 100%        31736 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  12%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  25%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  38%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[============             ]  51%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  64%        20480 bytes
+Download	[=================        ]  70%        22528 bytes
+Download	[===================      ]  77%        24576 bytes
+Download	[====================     ]  83%        26624 bytes
+Download	[======================   ]  90%        28672 bytes
+Download	[======================== ]  96%        30720 bytes
+Download	[=========================] 100%        31736 bytes
 Download done.
 File downloaded successfully
 dfu-util -a 0 -D build/firmware.bin -s 0x08000000
@@ -248,9 +384,44 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31736
-Erase   	[                         ]   0%            0 bytesErase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  12%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  25%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  38%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[============             ]  51%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  64%        20480 bytesErase   	[=================        ]  70%        22528 bytesErase   	[===================      ]  77%        24576 bytesErase   	[====================     ]  83%        26624 bytesErase   	[======================   ]  90%        28672 bytesErase   	[======================== ]  96%        30720 bytesErase   	[=========================] 100%        31736 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  12%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  25%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  38%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[============             ]  51%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  64%        20480 bytes
+Erase   	[=================        ]  70%        22528 bytes
+Erase   	[===================      ]  77%        24576 bytes
+Erase   	[====================     ]  83%        26624 bytes
+Erase   	[======================   ]  90%        28672 bytes
+Erase   	[======================== ]  96%        30720 bytes
+Erase   	[=========================] 100%        31736 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  12%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  25%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  38%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[============             ]  51%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  64%        20480 bytesDownload	[=================        ]  70%        22528 bytesDownload	[===================      ]  77%        24576 bytesDownload	[====================     ]  83%        26624 bytesDownload	[======================   ]  90%        28672 bytesDownload	[======================== ]  96%        30720 bytesDownload	[=========================] 100%        31736 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  12%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  25%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  38%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[============             ]  51%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  64%        20480 bytes
+Download	[=================        ]  70%        22528 bytes
+Download	[===================      ]  77%        24576 bytes
+Download	[====================     ]  83%        26624 bytes
+Download	[======================   ]  90%        28672 bytes
+Download	[======================== ]  96%        30720 bytes
+Download	[=========================] 100%        31736 bytes
 Download done.
 File downloaded successfully
 ===== VARIANT 1b battery (SetTxParams fix, both units) =====
@@ -327,9 +498,43 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31732
-Erase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  12%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  25%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  38%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[============             ]  51%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  64%        20480 bytesErase   	[=================        ]  70%        22528 bytesErase   	[===================      ]  77%        24576 bytesErase   	[====================     ]  83%        26624 bytesErase   	[======================   ]  90%        28672 bytesErase   	[======================== ]  96%        30720 bytesErase   	[=========================] 100%        31732 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  12%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  25%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  38%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[============             ]  51%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  64%        20480 bytes
+Erase   	[=================        ]  70%        22528 bytes
+Erase   	[===================      ]  77%        24576 bytes
+Erase   	[====================     ]  83%        26624 bytes
+Erase   	[======================   ]  90%        28672 bytes
+Erase   	[======================== ]  96%        30720 bytes
+Erase   	[=========================] 100%        31732 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  12%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  25%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  38%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[============             ]  51%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  64%        20480 bytesDownload	[=================        ]  70%        22528 bytesDownload	[===================      ]  77%        24576 bytesDownload	[====================     ]  83%        26624 bytesDownload	[======================   ]  90%        28672 bytesDownload	[======================== ]  96%        30720 bytesDownload	[=========================] 100%        31732 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  12%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  25%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  38%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[============             ]  51%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  64%        20480 bytes
+Download	[=================        ]  70%        22528 bytes
+Download	[===================      ]  77%        24576 bytes
+Download	[====================     ]  83%        26624 bytes
+Download	[======================   ]  90%        28672 bytes
+Download	[======================== ]  96%        30720 bytes
+Download	[=========================] 100%        31732 bytes
 Download done.
 File downloaded successfully
 dfu-util -a 0 -D build/firmware.bin -s 0x08000000
@@ -356,9 +561,43 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31732
-Erase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  12%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  25%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  38%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[============             ]  51%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  64%        20480 bytesErase   	[=================        ]  70%        22528 bytesErase   	[===================      ]  77%        24576 bytesErase   	[====================     ]  83%        26624 bytesErase   	[======================   ]  90%        28672 bytesErase   	[======================== ]  96%        30720 bytesErase   	[=========================] 100%        31732 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  12%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  25%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  38%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[============             ]  51%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  64%        20480 bytes
+Erase   	[=================        ]  70%        22528 bytes
+Erase   	[===================      ]  77%        24576 bytes
+Erase   	[====================     ]  83%        26624 bytes
+Erase   	[======================   ]  90%        28672 bytes
+Erase   	[======================== ]  96%        30720 bytes
+Erase   	[=========================] 100%        31732 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  12%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  25%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  38%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[============             ]  51%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  64%        20480 bytesDownload	[=================        ]  70%        22528 bytesDownload	[===================      ]  77%        24576 bytesDownload	[====================     ]  83%        26624 bytesDownload	[======================   ]  90%        28672 bytesDownload	[======================== ]  96%        30720 bytesDownload	[=========================] 100%        31732 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  12%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  25%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  38%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[============             ]  51%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  64%        20480 bytes
+Download	[=================        ]  70%        22528 bytes
+Download	[===================      ]  77%        24576 bytes
+Download	[====================     ]  83%        26624 bytes
+Download	[======================   ]  90%        28672 bytes
+Download	[======================== ]  96%        30720 bytes
+Download	[=========================] 100%        31732 bytes
 Download done.
 File downloaded successfully
 ===== VARIANT 1c battery (txPower=+22dBm authored, both units) Sat Nov  7 22:30:49 2026
@@ -431,9 +670,33 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 21748
-Erase   	[                         ]   0%            0 bytesErase   	[==                       ]   9%         2048 bytesErase   	[====                     ]  18%         4096 bytesErase   	[=======                  ]  28%         6144 bytesErase   	[=========                ]  37%         8192 bytesErase   	[===========              ]  47%        10240 bytesErase   	[==============           ]  56%        12288 bytesErase   	[================         ]  65%        14336 bytesErase   	[==================       ]  75%        16384 bytesErase   	[=====================    ]  84%        18432 bytesErase   	[=======================  ]  94%        20480 bytesErase   	[=========================] 100%        21748 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[==                       ]   9%         2048 bytes
+Erase   	[====                     ]  18%         4096 bytes
+Erase   	[=======                  ]  28%         6144 bytes
+Erase   	[=========                ]  37%         8192 bytes
+Erase   	[===========              ]  47%        10240 bytes
+Erase   	[==============           ]  56%        12288 bytes
+Erase   	[================         ]  65%        14336 bytes
+Erase   	[==================       ]  75%        16384 bytes
+Erase   	[=====================    ]  84%        18432 bytes
+Erase   	[=======================  ]  94%        20480 bytes
+Erase   	[=========================] 100%        21748 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[==                       ]   9%         2048 bytesDownload	[====                     ]  18%         4096 bytesDownload	[=======                  ]  28%         6144 bytesDownload	[=========                ]  37%         8192 bytesDownload	[===========              ]  47%        10240 bytesDownload	[==============           ]  56%        12288 bytesDownload	[================         ]  65%        14336 bytesDownload	[==================       ]  75%        16384 bytesDownload	[=====================    ]  84%        18432 bytesDownload	[=======================  ]  94%        20480 bytesDownload	[=========================] 100%        21748 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[==                       ]   9%         2048 bytes
+Download	[====                     ]  18%         4096 bytes
+Download	[=======                  ]  28%         6144 bytes
+Download	[=========                ]  37%         8192 bytes
+Download	[===========              ]  47%        10240 bytes
+Download	[==============           ]  56%        12288 bytes
+Download	[================         ]  65%        14336 bytes
+Download	[==================       ]  75%        16384 bytes
+Download	[=====================    ]  84%        18432 bytes
+Download	[=======================  ]  94%        20480 bytes
+Download	[=========================] 100%        21748 bytes
 Download done.
 File downloaded successfully
 dfu-util -a 0 -D build_linktest/firmware_lt.bin -s 0x08000000
@@ -460,9 +723,34 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 21748
-Erase   	[                         ]   0%            0 bytesErase   	[                         ]   0%            0 bytesErase   	[==                       ]   9%         2048 bytesErase   	[====                     ]  18%         4096 bytesErase   	[=======                  ]  28%         6144 bytesErase   	[=========                ]  37%         8192 bytesErase   	[===========              ]  47%        10240 bytesErase   	[==============           ]  56%        12288 bytesErase   	[================         ]  65%        14336 bytesErase   	[==================       ]  75%        16384 bytesErase   	[=====================    ]  84%        18432 bytesErase   	[=======================  ]  94%        20480 bytesErase   	[=========================] 100%        21748 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[                         ]   0%            0 bytes
+Erase   	[==                       ]   9%         2048 bytes
+Erase   	[====                     ]  18%         4096 bytes
+Erase   	[=======                  ]  28%         6144 bytes
+Erase   	[=========                ]  37%         8192 bytes
+Erase   	[===========              ]  47%        10240 bytes
+Erase   	[==============           ]  56%        12288 bytes
+Erase   	[================         ]  65%        14336 bytes
+Erase   	[==================       ]  75%        16384 bytes
+Erase   	[=====================    ]  84%        18432 bytes
+Erase   	[=======================  ]  94%        20480 bytes
+Erase   	[=========================] 100%        21748 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[==                       ]   9%         2048 bytesDownload	[====                     ]  18%         4096 bytesDownload	[=======                  ]  28%         6144 bytesDownload	[=========                ]  37%         8192 bytesDownload	[===========              ]  47%        10240 bytesDownload	[==============           ]  56%        12288 bytesDownload	[================         ]  65%        14336 bytesDownload	[==================       ]  75%        16384 bytesDownload	[=====================    ]  84%        18432 bytesDownload	[=======================  ]  94%        20480 bytesDownload	[=========================] 100%        21748 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[==                       ]   9%         2048 bytes
+Download	[====                     ]  18%         4096 bytes
+Download	[=======                  ]  28%         6144 bytes
+Download	[=========                ]  37%         8192 bytes
+Download	[===========              ]  47%        10240 bytes
+Download	[==============           ]  56%        12288 bytes
+Download	[================         ]  65%        14336 bytes
+Download	[==================       ]  75%        16384 bytes
+Download	[=====================    ]  84%        18432 bytes
+Download	[=======================  ]  94%        20480 bytes
+Download	[=========================] 100%        21748 bytes
 Download done.
 File downloaded successfully
 dfu-util -a 0 -D build_linktest/firmware_lt.bin -s 0x08000000
@@ -489,9 +777,33 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 21748
-Erase   	[                         ]   0%            0 bytesErase   	[==                       ]   9%         2048 bytesErase   	[====                     ]  18%         4096 bytesErase   	[=======                  ]  28%         6144 bytesErase   	[=========                ]  37%         8192 bytesErase   	[===========              ]  47%        10240 bytesErase   	[==============           ]  56%        12288 bytesErase   	[================         ]  65%        14336 bytesErase   	[==================       ]  75%        16384 bytesErase   	[=====================    ]  84%        18432 bytesErase   	[=======================  ]  94%        20480 bytesErase   	[=========================] 100%        21748 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[==                       ]   9%         2048 bytes
+Erase   	[====                     ]  18%         4096 bytes
+Erase   	[=======                  ]  28%         6144 bytes
+Erase   	[=========                ]  37%         8192 bytes
+Erase   	[===========              ]  47%        10240 bytes
+Erase   	[==============           ]  56%        12288 bytes
+Erase   	[================         ]  65%        14336 bytes
+Erase   	[==================       ]  75%        16384 bytes
+Erase   	[=====================    ]  84%        18432 bytes
+Erase   	[=======================  ]  94%        20480 bytes
+Erase   	[=========================] 100%        21748 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[==                       ]   9%         2048 bytesDownload	[====                     ]  18%         4096 bytesDownload	[=======                  ]  28%         6144 bytesDownload	[=========                ]  37%         8192 bytesDownload	[===========              ]  47%        10240 bytesDownload	[==============           ]  56%        12288 bytesDownload	[================         ]  65%        14336 bytesDownload	[==================       ]  75%        16384 bytesDownload	[=====================    ]  84%        18432 bytesDownload	[=======================  ]  94%        20480 bytesDownload	[=========================] 100%        21748 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[==                       ]   9%         2048 bytes
+Download	[====                     ]  18%         4096 bytes
+Download	[=======                  ]  28%         6144 bytes
+Download	[=========                ]  37%         8192 bytes
+Download	[===========              ]  47%        10240 bytes
+Download	[==============           ]  56%        12288 bytes
+Download	[================         ]  65%        14336 bytes
+Download	[==================       ]  75%        16384 bytes
+Download	[=====================    ]  84%        18432 bytes
+Download	[=======================  ]  94%        20480 bytes
+Download	[=========================] 100%        21748 bytes
 Download done.
 File downloaded successfully
 dfu-util -a 0 -D build_linktest/firmware_lt.bin -s 0x08000000
@@ -518,9 +830,33 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 21748
-Erase   	[                         ]   0%            0 bytesErase   	[==                       ]   9%         2048 bytesErase   	[====                     ]  18%         4096 bytesErase   	[=======                  ]  28%         6144 bytesErase   	[=========                ]  37%         8192 bytesErase   	[===========              ]  47%        10240 bytesErase   	[==============           ]  56%        12288 bytesErase   	[================         ]  65%        14336 bytesErase   	[==================       ]  75%        16384 bytesErase   	[=====================    ]  84%        18432 bytesErase   	[=======================  ]  94%        20480 bytesErase   	[=========================] 100%        21748 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[==                       ]   9%         2048 bytes
+Erase   	[====                     ]  18%         4096 bytes
+Erase   	[=======                  ]  28%         6144 bytes
+Erase   	[=========                ]  37%         8192 bytes
+Erase   	[===========              ]  47%        10240 bytes
+Erase   	[==============           ]  56%        12288 bytes
+Erase   	[================         ]  65%        14336 bytes
+Erase   	[==================       ]  75%        16384 bytes
+Erase   	[=====================    ]  84%        18432 bytes
+Erase   	[=======================  ]  94%        20480 bytes
+Erase   	[=========================] 100%        21748 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[==                       ]   9%         2048 bytesDownload	[====                     ]  18%         4096 bytesDownload	[=======                  ]  28%         6144 bytesDownload	[=========                ]  37%         8192 bytesDownload	[===========              ]  47%        10240 bytesDownload	[==============           ]  56%        12288 bytesDownload	[================         ]  65%        14336 bytesDownload	[==================       ]  75%        16384 bytesDownload	[=====================    ]  84%        18432 bytesDownload	[=======================  ]  94%        20480 bytesDownload	[=========================] 100%        21748 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[==                       ]   9%         2048 bytes
+Download	[====                     ]  18%         4096 bytes
+Download	[=======                  ]  28%         6144 bytes
+Download	[=========                ]  37%         8192 bytes
+Download	[===========              ]  47%        10240 bytes
+Download	[==============           ]  56%        12288 bytes
+Download	[================         ]  65%        14336 bytes
+Download	[==================       ]  75%        16384 bytes
+Download	[=====================    ]  84%        18432 bytes
+Download	[=======================  ]  94%        20480 bytes
+Download	[=========================] 100%        21748 bytes
 Download done.
 File downloaded successfully
 make: *** No rule to make target 'build/firmware_lt.bin', needed by 'program_lt'.  Stop.
@@ -548,9 +884,33 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 22072
-Erase   	[                         ]   0%            0 bytesErase   	[==                       ]   9%         2048 bytesErase   	[====                     ]  18%         4096 bytesErase   	[======                   ]  27%         6144 bytesErase   	[=========                ]  37%         8192 bytesErase   	[===========              ]  46%        10240 bytesErase   	[=============            ]  55%        12288 bytesErase   	[================         ]  64%        14336 bytesErase   	[==================       ]  74%        16384 bytesErase   	[====================     ]  83%        18432 bytesErase   	[=======================  ]  92%        20480 bytesErase   	[=========================] 100%        22072 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[==                       ]   9%         2048 bytes
+Erase   	[====                     ]  18%         4096 bytes
+Erase   	[======                   ]  27%         6144 bytes
+Erase   	[=========                ]  37%         8192 bytes
+Erase   	[===========              ]  46%        10240 bytes
+Erase   	[=============            ]  55%        12288 bytes
+Erase   	[================         ]  64%        14336 bytes
+Erase   	[==================       ]  74%        16384 bytes
+Erase   	[====================     ]  83%        18432 bytes
+Erase   	[=======================  ]  92%        20480 bytes
+Erase   	[=========================] 100%        22072 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[==                       ]   9%         2048 bytesDownload	[====                     ]  18%         4096 bytesDownload	[======                   ]  27%         6144 bytesDownload	[=========                ]  37%         8192 bytesDownload	[===========              ]  46%        10240 bytesDownload	[=============            ]  55%        12288 bytesDownload	[================         ]  64%        14336 bytesDownload	[==================       ]  74%        16384 bytesDownload	[====================     ]  83%        18432 bytesDownload	[=======================  ]  92%        20480 bytesDownload	[=========================] 100%        22072 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[==                       ]   9%         2048 bytes
+Download	[====                     ]  18%         4096 bytes
+Download	[======                   ]  27%         6144 bytes
+Download	[=========                ]  37%         8192 bytes
+Download	[===========              ]  46%        10240 bytes
+Download	[=============            ]  55%        12288 bytes
+Download	[================         ]  64%        14336 bytes
+Download	[==================       ]  74%        16384 bytes
+Download	[====================     ]  83%        18432 bytes
+Download	[=======================  ]  92%        20480 bytes
+Download	[=========================] 100%        22072 bytes
 Download done.
 File downloaded successfully
 dfu-util -a 0 -D build_linktest/firmware_lt.bin -s 0x08000000
@@ -577,9 +937,33 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 22072
-Erase   	[                         ]   0%            0 bytesErase   	[==                       ]   9%         2048 bytesErase   	[====                     ]  18%         4096 bytesErase   	[======                   ]  27%         6144 bytesErase   	[=========                ]  37%         8192 bytesErase   	[===========              ]  46%        10240 bytesErase   	[=============            ]  55%        12288 bytesErase   	[================         ]  64%        14336 bytesErase   	[==================       ]  74%        16384 bytesErase   	[====================     ]  83%        18432 bytesErase   	[=======================  ]  92%        20480 bytesErase   	[=========================] 100%        22072 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[==                       ]   9%         2048 bytes
+Erase   	[====                     ]  18%         4096 bytes
+Erase   	[======                   ]  27%         6144 bytes
+Erase   	[=========                ]  37%         8192 bytes
+Erase   	[===========              ]  46%        10240 bytes
+Erase   	[=============            ]  55%        12288 bytes
+Erase   	[================         ]  64%        14336 bytes
+Erase   	[==================       ]  74%        16384 bytes
+Erase   	[====================     ]  83%        18432 bytes
+Erase   	[=======================  ]  92%        20480 bytes
+Erase   	[=========================] 100%        22072 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[==                       ]   9%         2048 bytesDownload	[====                     ]  18%         4096 bytesDownload	[======                   ]  27%         6144 bytesDownload	[=========                ]  37%         8192 bytesDownload	[===========              ]  46%        10240 bytesDownload	[=============            ]  55%        12288 bytesDownload	[================         ]  64%        14336 bytesDownload	[==================       ]  74%        16384 bytesDownload	[====================     ]  83%        18432 bytesDownload	[=======================  ]  92%        20480 bytesDownload	[=========================] 100%        22072 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[==                       ]   9%         2048 bytes
+Download	[====                     ]  18%         4096 bytes
+Download	[======                   ]  27%         6144 bytes
+Download	[=========                ]  37%         8192 bytes
+Download	[===========              ]  46%        10240 bytes
+Download	[=============            ]  55%        12288 bytes
+Download	[================         ]  64%        14336 bytes
+Download	[==================       ]  74%        16384 bytes
+Download	[====================     ]  83%        18432 bytes
+Download	[=======================  ]  92%        20480 bytes
+Download	[=========================] 100%        22072 bytes
 Download done.
 File downloaded successfully
 ===== LINKTEST corruption experiment #1 (dual roles) =====
@@ -714,9 +1098,43 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31480
-Erase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  13%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  26%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  39%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[=============            ]  52%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  65%        20480 bytesErase   	[=================        ]  71%        22528 bytesErase   	[===================      ]  78%        24576 bytesErase   	[=====================    ]  84%        26624 bytesErase   	[======================   ]  91%        28672 bytesErase   	[======================== ]  97%        30720 bytesErase   	[=========================] 100%        31480 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  13%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  26%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  39%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[=============            ]  52%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  65%        20480 bytes
+Erase   	[=================        ]  71%        22528 bytes
+Erase   	[===================      ]  78%        24576 bytes
+Erase   	[=====================    ]  84%        26624 bytes
+Erase   	[======================   ]  91%        28672 bytes
+Erase   	[======================== ]  97%        30720 bytes
+Erase   	[=========================] 100%        31480 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  13%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  26%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  39%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[=============            ]  52%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  65%        20480 bytesDownload	[=================        ]  71%        22528 bytesDownload	[===================      ]  78%        24576 bytesDownload	[=====================    ]  84%        26624 bytesDownload	[======================   ]  91%        28672 bytesDownload	[======================== ]  97%        30720 bytesDownload	[=========================] 100%        31480 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  13%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  26%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  39%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[=============            ]  52%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  65%        20480 bytes
+Download	[=================        ]  71%        22528 bytes
+Download	[===================      ]  78%        24576 bytes
+Download	[=====================    ]  84%        26624 bytes
+Download	[======================   ]  91%        28672 bytes
+Download	[======================== ]  97%        30720 bytes
+Download	[=========================] 100%        31480 bytes
 Download done.
 File downloaded successfully
 dfu-util -a 0 -D build/firmware.bin -s 0x08000000
@@ -743,9 +1161,43 @@ DFU mode device DFU version 011a
 Device returned transfer size 2048
 DfuSe interface name: "Internal Flash  "
 Downloading element to address = 0x08000000, size = 31480
-Erase   	[                         ]   0%            0 bytesErase   	[=                        ]   6%         2048 bytesErase   	[===                      ]  13%         4096 bytesErase   	[====                     ]  19%         6144 bytesErase   	[======                   ]  26%         8192 bytesErase   	[========                 ]  32%        10240 bytesErase   	[=========                ]  39%        12288 bytesErase   	[===========              ]  45%        14336 bytesErase   	[=============            ]  52%        16384 bytesErase   	[==============           ]  58%        18432 bytesErase   	[================         ]  65%        20480 bytesErase   	[=================        ]  71%        22528 bytesErase   	[===================      ]  78%        24576 bytesErase   	[=====================    ]  84%        26624 bytesErase   	[======================   ]  91%        28672 bytesErase   	[======================== ]  97%        30720 bytesErase   	[=========================] 100%        31480 bytes
+
+Erase   	[                         ]   0%            0 bytes
+Erase   	[=                        ]   6%         2048 bytes
+Erase   	[===                      ]  13%         4096 bytes
+Erase   	[====                     ]  19%         6144 bytes
+Erase   	[======                   ]  26%         8192 bytes
+Erase   	[========                 ]  32%        10240 bytes
+Erase   	[=========                ]  39%        12288 bytes
+Erase   	[===========              ]  45%        14336 bytes
+Erase   	[=============            ]  52%        16384 bytes
+Erase   	[==============           ]  58%        18432 bytes
+Erase   	[================         ]  65%        20480 bytes
+Erase   	[=================        ]  71%        22528 bytes
+Erase   	[===================      ]  78%        24576 bytes
+Erase   	[=====================    ]  84%        26624 bytes
+Erase   	[======================   ]  91%        28672 bytes
+Erase   	[======================== ]  97%        30720 bytes
+Erase   	[=========================] 100%        31480 bytes
 Erase    done.
-Download	[                         ]   0%            0 bytesDownload	[=                        ]   6%         2048 bytesDownload	[===                      ]  13%         4096 bytesDownload	[====                     ]  19%         6144 bytesDownload	[======                   ]  26%         8192 bytesDownload	[========                 ]  32%        10240 bytesDownload	[=========                ]  39%        12288 bytesDownload	[===========              ]  45%        14336 bytesDownload	[=============            ]  52%        16384 bytesDownload	[==============           ]  58%        18432 bytesDownload	[================         ]  65%        20480 bytesDownload	[=================        ]  71%        22528 bytesDownload	[===================      ]  78%        24576 bytesDownload	[=====================    ]  84%        26624 bytesDownload	[======================   ]  91%        28672 bytesDownload	[======================== ]  97%        30720 bytesDownload	[=========================] 100%        31480 bytes
+
+Download	[                         ]   0%            0 bytes
+Download	[=                        ]   6%         2048 bytes
+Download	[===                      ]  13%         4096 bytes
+Download	[====                     ]  19%         6144 bytes
+Download	[======                   ]  26%         8192 bytes
+Download	[========                 ]  32%        10240 bytes
+Download	[=========                ]  39%        12288 bytes
+Download	[===========              ]  45%        14336 bytes
+Download	[=============            ]  52%        16384 bytes
+Download	[==============           ]  58%        18432 bytes
+Download	[================         ]  65%        20480 bytes
+Download	[=================        ]  71%        22528 bytes
+Download	[===================      ]  78%        24576 bytes
+Download	[=====================    ]  84%        26624 bytes
+Download	[======================   ]  91%        28672 bytes
+Download	[======================== ]  97%        30720 bytes
+Download	[=========================] 100%        31480 bytes
 Download done.
 File downloaded successfully
 ===== PHASE 0.2 definitive capture (v1 with 3 driver fixes) Sun Nov  8 09:49:54 2026
@@ -972,3 +1424,86 @@ the Phase-2.5 image (30804 text / 31144 bin, ~1.6 K free in the 32 K region).
   per-step gates were sized for the 31 K region (pre-21db46d); the
   Phase-2 end gate 30600 was missed by 204 B but the 32 K widening gives
   ~1.6 K free. Next: Phase 3 (air plane V2, lockstep flash of A+B).
+
+## 2026-12-12: V2 migration Phase 3 COMPLETE (air plane speaks v2, lockstep)
+Four commits: c1ecaf9 (3.1 v2air codec + SEND_AIR), 6ee8872 (3.2 binary air
+handlers + CRC on + v1 air deletion), 71425c4 (3.3 VOLT/NAK verified +
+radio TX fixes), and the 3.4 envelope work. Both units flashed lockstep
+per commit via tools/dfu_flash.py.
+
+### 3.1 (c1ecaf9): v2air codec
+- Full + compact frame build/parse (spec 7.4); the radio delivers whole
+  packets per RX_DONE so parsing is per-packet (no cross-packet state).
+- EVENT_LORA_TX_AIR + processLoRaTxAir (binary frames transmit directly,
+  no ASCII UID prefix); air_tx_immediate() staging for GS-initiated frames.
+- SEND_AIR opcode (spec 4.11) = the bench vector-injection mechanism.
+- Spec fix: Appendix A PAIR_CMD "= 15 bytes" annotation is an arithmetic
+  slip (4+4+1+1+6 = 16); wire bytes unchanged.
+
+### 3.2 (6ee8872): binary air handlers + CRC on
+- processLoRaRx rewritten for the v2 air types; v1 ASCII air builders/
+  parsers deleted (EVENT_LORA_TX, processLoRaTx, parse_config_payload,
+  hex UID strings); lora_discovery u32-native; arbitration schedules
+  complete frames; processLoRaGpsTx emits the 25 B compact TELEMETRY.
+- SX1262 packet CRC ON in the product build (linktest keeps CRC off for
+  its own tooling consistency). CRC_ERROR handling added: IrqHandler
+  raises LORA_EVENT_CRC_ERROR; task_lora drops the packet and swallows
+  the paired RX_DONE.
+- TIMING BUG (bench, 5-run DISCOVER sweep): a reply scheduled at the max
+  5000 ms slot fired on the same millisecond as the tracker's own 5 s RX
+  window expiry - the SX1262 drops the SET_TX during the RX-timeout
+  transition (TX start DBG without TX done, no RF). Slot range capped
+  0-4000 ms (lora_arbitration.h); spec 7.7 amended to 9 slots. After the
+  cap: DISCOVER x5 = 5/5 found B.
+- Bench: DISCOVER x5 5/5, AUTO_PAIR ACKED 0.5 s, channel applied, no
+  wedge after B power loss (phase32_airv2_test.py).
+
+### 3.3 (71425c4): VOLT/NAK live + radio TX fixes
+- RADIO TX FIX (pre-existing v1 bug): LoRa_Transmit issued
+  SetPacketParams BEFORE STANDBY - its own comment says the SX1262 needs
+  STANDBY first and violations silently drop the TX from post-RX
+  contexts (the radio's NORMAL idle state). STANDBY moved first ->
+  intermittent lost TXs vanished (SEND_AIR TX done 12/12 afterwards).
+- TX WATCHDOG: the SX1262 intermittently accepts SET_TX without raising
+  TX_DONE (~1 in N, from-RX context); past the spec's 1500 ms budget the
+  task recovers to RX (DBG "TX stuck - recovered") instead of wedging.
+- TIMING: slot cap (above) also fixes the reply-vs-RX-timeout collision
+  class for VOLT_REP.
+- dfu_flash: linktest VER fallback in the liveness probe; enter_dfu
+  probes the build kind before choosing the frame (a binary DFU frame
+  fed into the linktest ASCII parser corrupts the token stream and
+  swallows the DFU command).
+- BENCH SCRIPT FIX: the EVT_VOLTAGE mv slice was [4:6] (off by one since
+  the 2.3-era script) - dual-unit DBG traces prove the firmware decodes
+  correctly (mv=4050, rssi=-33, uid verified); earlier "garbage voltage"
+  readings were the script's bug (uid_hi + mv_lo coincidence).
+- Bench: phase33_nak_test.py 9/9 (dedicated-channel pair at 434.5,
+  voltage reply, NAK for unknown type 9, NAK for malformed PAIR_CMD,
+  B unharmed, defaults restored).
+- OPEN (handed to Phase 5 matrix): B's immediate replies (NAK/ACK class)
+  show an intermittent radio loss (~20-40% in some runs, 7/12 and 8/10
+  quantified; both sides' DBG confirm both transmit; A-side silent =
+  CRC-on drop or RF-level). Retry models host behaviour; the TX watchdog
+  bounds the impact.
+
+### 3.4: envelope first-class + spec Appendix D
+- LoRa_ApplyConfig returns bool and rejects out-of-envelope configs
+  BEFORE any radio command (radio untouched); USB callers keep their
+  pre-validation (RSP_ERR BAD_ARG). Size 30120/30380.
+- Spec Appendix D added: regime table (<=16.4 ms clean w/ LDRO=1,
+  >=32.8 ms corrupt + acquisition loss, 24 ms reject threshold), floor
+  cells SF10/BW62.5 + SF11/BW125, SF12 only at BW>=250k.
+- Floor cells (phase34_floor_cells.py, 200 frames/cell/direction, gap
+  100 ms): see the FLOOR CELL results block below.
+
+### FLOOR CELL RESULTS (phase34_floor_cells.py, gap 100 ms, 200 frames/cell/dir)
+- SF10/BW62.5: A->B 200/200 (0.00% loss), B->A 200/200, corrupt=0 (MAP over
+  the capture ring, rssi -33..-36, snr 8..9).
+- SF11/BW125: A->B 200/200 (0.00% loss), B->A 200/200, corrupt=0 (rssi
+  -33..-34; to=7 on both units = benign RX window expiries between bursts).
+- ALL FOUR RUNS PASS: 800 frames sent, 800 received, zero corruption.
+  Methodology note: corruption = MAP over the last 8 captured frames
+  (LT_CAP_MAX=8, same as the 2026-12-11 matrix); loss = STAT txreq-rx.
+- Gotcha: TXTEST's default gap is 300 ms (not 100) - the first run
+  truncated at 181-198 frames; TXTEST 200 100 fixes the timing.
+- Units returned to the v2 build after the measurements.

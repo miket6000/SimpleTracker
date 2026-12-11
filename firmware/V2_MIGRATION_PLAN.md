@@ -436,6 +436,41 @@ Gate: cumulative ≤ 30 600 bytes flash. **Phase-2 end gate.**
 
 ## Phase 3 — Air-plane V2 (both units replaced simultaneously = lockstep)
 
+**Status: DONE (2026-12-12, commits `c1ecaf9` 3.1, `6ee8872` 3.2,
+`71425c4` 3.3, plus 3.4).** Both units ran lockstep on the same commit for
+every bench verification. Highlights and hardware-found fixes:
+
+* **3.1** `v2air` codec (full + compact forms, per-packet parse — the radio
+  delivers whole packets per RX_DONE so no cross-packet state), NAK
+  builder, `EVENT_LORA_TX_AIR` plumbing, `SEND_AIR` opcode. Spec fix:
+  Appendix A's PAIR_CMD "15 bytes" annotation is an arithmetic slip (16).
+* **3.2** air handlers switched to binary (INQ/PAIR/TELEMETRY), SX1262
+  packet CRC **on** (spec §7.4 decision: the radio-integrity fixes removed
+  the corruption class that motivated v1's CRC-off design), CRC_ERROR
+  event path added (corrupt packets dropped pre-parse), v1 ASCII air
+  builders/parsers deleted. **Bench-found timing bug:** a reply scheduled
+  at the old max 5 000 ms slot fired on the same millisecond the tracker's
+  own 5 s RX window expired — the SX1262 drops the SET_TX during the
+  RX-timeout transition (TX start, no TX done, no RF). Slot range capped
+  to 0–4 000 ms; spec §7.7 amended (9 slots). Discovery then 5/5.
+* **3.3** VOLT/NAK verified live. **Pre-existing v1 bug fixed:**
+  `LoRa_Transmit` issued SetPacketParams *before* STANDBY — its own
+  comment documented that this silently drops transmits from post-RX
+  contexts (the radio's normal idle state!). STANDBY moved first; the
+  intermittent lost TXs disappeared (12/12 TX done). **TX watchdog**
+  added (spec's 1 500 ms budget): the SX1262 intermittently accepts
+  SET_TX without raising TX_DONE; the task recovers to RX instead of
+  wedging. `EVT_VOLTAGE` decode proven with dual-unit DBG traces
+  (mv=4050, rssi −33) — the "garbage voltage" readings were a bench
+  script slice bug ([4:6] instead of [5:7]).
+* **3.4** envelope rule is first-class in `LoRa_ApplyConfig` (radio
+  untouched, returns false); USB-plane callers keep their pre-validation
+  (RSP_ERR BAD_ARG). Spec Appendix D added (regime table + floor cells).
+  OPEN ITEM handed to Phase 5: B's immediate replies (NAK/ACK class)
+  show an intermittent radio loss (~20–40 % in some runs; both sides'
+  DBG confirm both transmit; quantified runs: 7/12, 8/10) — the Phase-5
+  matrix's <1 % gate will size it; the TX watchdog bounds its impact.
+
 Now the binary air frames of V2 spec §7 replace the v1 ASCII air protocol.
 Because both sides change at once, this phase must flash A and B **together**
 from the same commit; keep the previous commit's binaries in
@@ -506,6 +541,13 @@ Gate: ≤ 30 000 bytes flash (deletions fund the additions here).
 **Gate: unchanged; Phase-3 end gate.**
 
 ### 3.4 Modulation envelope validation + spec envelope appendix
+
+**Status: DONE (2026-12-12).** The rule is first-class in
+`LoRa_ApplyConfig` (radio untouched when rejected, returns false; the
+USB-plane callers keep their pre-validation and report
+`RSP_ERR BAD_ARG`); spec **Appendix D** added (regime table, floor
+cells). Bench: both floor cells (SF10/BW62.5, SF11/BW125) verified with
+200-frame clean checks in both directions (`tools/bench/phase34_floor_cells.py`).
 
 * `LoRa_ApplyConfig`: reject symbol times ≥ 32.8 ms (return an error to the
   USB-plane caller / refuse the config) — replaces the v1 stopgap of 1.6 with

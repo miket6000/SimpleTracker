@@ -104,12 +104,13 @@ void led_blink(LedHandle *hled) { (void)hled; }
 void LoRa_Init(LoRa_t *l) { (void)l; }
 void LoRa_Reset(LoRa_t *l) { (void)l; }
 void LoRa_SetFrequency(LoRa_t *l, uint32_t f) { (void)l; (void)f; }
-void LoRa_ApplyConfig(LoRa_t *l, uint32_t f, uint8_t sf, uint8_t bw) {
+bool LoRa_ApplyConfig(LoRa_t *l, uint32_t f, uint8_t sf, uint8_t bw) {
   (void)l;
   fake_tx_freq = f;
   fake_tx_sf = sf;
   fake_tx_bw = bw;
   fake_config_calls++;
+  return true;
 }
 void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t length) {
   (void)l;

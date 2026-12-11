@@ -184,8 +184,19 @@ void LoRa_SetFrequency(LoRa_t *l, uint32_t freq_hz)
     SpiCmd(l, cmd, rx, sizeof(cmd));
 }
 
-void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
+bool LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
 {
+    // Phase 3.4: first-class modulation envelope rule (replaces the v1
+    // stopgap of 1.6, which lived in the USB command paths). Bench-proven
+    // boundary on this silicon+XTAL: symbol time <= 16.4 ms delivers
+    // byte-clean frames with LDRO=1, >= 32.8 ms corrupts frames and adds
+    // acquisition loss (2026-12-11 duration sweep). Out-of-envelope
+    // configs are rejected before any radio command is issued.
+    if (!lora_envelope_ok(sf, bw)) {
+        return false;   // (callers that report to the host pre-validate + map
+                        //  this to RSP_ERR BAD_ARG)
+    }
+
     // Each SPI transaction is guarded against the DIO1 handler inside
     // SpiCmd; radio commands are atomic per transaction, so the handler
     // may run safely between them.
@@ -270,6 +281,8 @@ void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
 
     // Clear the EXTI pending bit in case DIO1 pulsed during reconfig.
     __HAL_GPIO_EXTI_CLEAR_IT(l->dio1_pin);
+
+    return true;
 }
 
 // Set the LoRa sync word (two bytes at registers 0x0740..0x0741).

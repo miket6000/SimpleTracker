@@ -606,3 +606,26 @@ allowed if space permits; correctness (given the test vectors) is the gate.
 * Encryption / authentication of telemetry.
 * Over-the-air firmware update.
 * Mobile (Android) transport specifics (uses the same binary serial layer).
+
+---
+
+## Appendix D — Hardware modulation envelope (bench-proven, Phase 3.4)
+
+The SX1262 + XTAL silicon on this board delivers byte-clean frames only
+below a symbol-time ceiling. Bench-measured 2026-12-11/12 (linktest
+pattern frames, both directions, per-cell matrix in
+`tools/bench/session-log.md` + `tools/bench/lt_matrix.py`):
+
+| Regime | Symbol time | Behaviour |
+|---|---|---|
+| Clean | ≤ 16.4 ms | 0 % loss, 0 % corrupt (all SF/BW combos at or below) |
+| LDRO territory | 8.1 – 16.4 ms | auto-LDRO engages (lora.c); clean with LDRO=1 |
+| Corrupt | ≥ 32.8 ms | 30–47 corrupt bytes/frame at high SNR + radio-level acquisition loss; LDRO=1 does NOT rescue |
+
+**Rule (Phase 3.4, first-class in `LoRa_ApplyConfig`):** configs whose
+symbol time exceeds ~24 ms (threshold between the clean and corrupt
+cells) are rejected — the radio is left untouched and USB-plane callers
+report `RSP_ERR BAD_ARG`. Verified-clean floor cells: **SF10/BW62.5** and
+**SF11/BW125** (both Tsym 16.38 ms, ~315–350 b/s at 64 B). **SF12 only at
+BW ≥ 250 kHz.** Shortening packets does not rescue SF11/SF12 at
+BW62.5–125 (the boundary is symbol time, not frame duration).
