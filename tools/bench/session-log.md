@@ -787,3 +787,60 @@ R poll 3: ''
        mode); GET without arg NULL-derefs (M3-class, hit in practice twice).
 - The definitive v1 Phase-0.2 baseline capture still pending; the earlier
   10/10 v1smoke panel (A-alone) anchored today on tools/bench/v1-baseline.txt.
+
+## 2026-12-10/11 — pairing debug + radio-integrity fixes + full modulation matrix (commits ef07e58, d44b077, cef03de)
+
+Both units on v1 app unless noted; bench hub 1-1.2 ports 1/2 = d0f85e68 (A) / ecceb7e8 (B).
+
+### Defects found & fixed
+1. Paired tracker went deaf in MODE_TRACKER: task_lora gated ALL driver-level
+   LoRa event handling on MODE_GROUND_STATION; a paired tracker's 5 s RX window
+   expired and was never re-armed (root cause of the failing HIL
+   test_text_forwarding). Fix: event loop runs in every mode (ef07e58).
+2. "40-70% TXTEST frame loss" was NOT RF burst loss: (a) lost radio events
+   (~0.6-2%/event) from the DIO1 handler's non-atomic `events |= bit` racing
+   the main loops' blind `events = 0` clear -> TX scheduler stall (25-75% loss)
+   AND radio stranded in STDBY (next run 100% loss; rx=0 with to=0 proves no RX
+   window was ever armed); (b) SPI reentrancy: LoRa_IrqHandler shares the SPI
+   bus with unprotected main-loop SpiCmd. Fix: critical-section event take
+   (LoRa_TakeEvent/TakeEvents) + per-transaction SPI guard (d44b077).
+3. LDRO one-call-stale: ApplyConfig sent SetModulationParams BEFORE computing
+   auto-LDRO -> v1 boot ran LDRO=0 at SF9/BW62.5 -> ~1 corrupt byte/frame ->
+   corrupt ACKs (T!CK) counted as "loss". Fix: compute before send; linktest
+   CFG l is now an explicit override (GET shows l=v*); auto is default (d44b077).
+4. linktest image had no DFU serial command -> units stranded in LT until a
+   BOOT0 strap. Fix: dfu.c added to the LT build (d44b077); linktestbl 22K LTO
+   layout still fits (19,452/21,504).
+
+### Post-fix verification
+- Linktest battery ~270 frames: 0 stalls, 0 stranded receivers, 0 corruption at
+  SF7/SF8/SF9-BW125 and SF9/BW62.5 auto cells; RXS-on adds no loss; LDRO
+  override control reproduces corruption (l=0: 100% corrupt) vs clean (l=1).
+- v1 end-to-end: PAIR ACK clean 1st attempt, 10/10 frames both directions on
+  the paired channel. BOOT0 strap needed once to escape the DFU-less LT image.
+
+### Full SF7-12 x BW62.5/125/250/500 matrix (tools/bench/lt_matrix.py)
+Radio-level loss (STAT rx vs txreq) + corruption (per-byte pattern check):
+- 0% loss / 0% corrupt for ALL cells with symbol time <= 16.38 ms
+  (SF7-10/BW62.5, SF7-11/BW125, SF7-12/BW250, SF7-12/BW500), LDRO auto.
+- SF11/BW62.5: 10% loss + 25% corrupt (mean 38.5 bad B). SF12/BW62.5: 70% loss
+  + TX stall + 100% corrupt. SF12/BW125: 10% loss + ~29% corrupt.
+Measured airtimes (64 B): SF9/62.5-LDRO1 881 ms (581 b/s), SF10/62.5 1627 ms
+(315 b/s), SF11/62.5 2938 ms (174 b/s); SF11/125 1465 ms (349 b/s); SF12/250
+1384 ms (370 b/s); full table in the log + lt_airtime.py.
+
+### Duration-vs-symbol-time disambiguation (tools/bench/lt_duration_sweep.py)
+Corruption onset is SYMBOL TIME, not frame duration: SF12/BW125 8-byte frames
+(~1 s) = 100% corrupt, while SF10/BW62.5 and SF12/BW250 100-byte frames
+(~2.4 s) = 10/10 received, byte-clean. Boundary on this hardware: Tsym <= 16.4 ms
+clean / >= 32.8 ms corrupt, LDRO=1 everywhere. SF11/BW62.5 also loses 30-70% of
+8 B frames at radio level (acquisition failures). V2 envelope: Tsym <= 16.4 ms
+-> SF10/BW62.5 and SF11/BW125 are the verified floor; SF12 needs BW >= 250k.
+
+### Plan impacts (folded into V2_MIGRATION_PLAN.md 2026-12-11)
+Budget re-baseline (+112 B text / +350 B bin, ~48 B slack -> Phase 1 prune now a
+prerequisite); Phase 0.2 baseline re-capture required on post-fix firmware;
+Phase 3.2 CRC decision note (corruption class eliminated in-envelope);
+new 1.6 (v1 stopgap) + 3.4 (V2) modulation envelope validation; risk-ledger row;
+Phase-5 matrix skips out-of-envelope cells, adds SF10/62.5 + SF11/125 boundary
+cells. Old "arrest 40-70% loss / v1 corruption" plan items CLOSED.

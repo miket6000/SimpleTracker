@@ -7,6 +7,13 @@ Driver now auto-computes LDRO from symbol time in LoRa_ApplyConfig
 (rule: symbol >= 8.1 ms -> 1; verified bounds: SF9/62.5=8.19 bad-off,
 SF8/62.5=4.1 clean-off, SF9/125=4.1 clean-off, SF12 mandatory-fix).
 
+**UPDATE 2026-12-11:** the "experiment plan" below is superseded — the
+remaining corruption class was root-caused and fixed (event-loss race, SPI
+reentrancy, LDRO one-call-stale ordering; see session-log 2026-12-10/11).
+LDRO=1 is now correctly applied on the v1 boot path, and the full SF/BW
+envelope is mapped: symbol time <= 16.4 ms clean, >= 32.8 ms corrupt even
+with LDRO (see `lt_matrix.py` / `lt_duration_sweep.py`).
+
 Historical hunt notes below (kept for the record):
 
 ## Symptom (established 2026-11-07)

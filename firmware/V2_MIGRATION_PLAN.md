@@ -35,10 +35,20 @@ the per-step `arm-none-eabi-size` gate is the binding one.
 | Milestone | Flash used (budget) | RAM static+stack | Free flash |
 |---|---|---|---|
 | Baseline (measured 2026-10-25) | 31 192 B actual (95.2 %) | 5 352 B (4 328 static + 1 024 stack; **792 B unreserved**) | 1 576 B |
-| After Phase 1 prune | ≈ 30 300 B | ≈ 3 650 B | ≈ 2 450 B |
-| After Phase 2 (USB V2 in, v1 ASCII parser + NMEA unpack **deleted**) | ≤ 30 600 B | ≤ 4 400 B | ≥ 2 150 B |
-| After Phase 3+4 (air V2 in, v1 air shim out) | ≤ 30 000 B | ≤ 4 300 B | ≥ 2 750 B |
-| After Phase 5 (raw ADC, raw UART — now optional deep prune) | ≈ 27 000 B | ≤ 4 200 B | ≈ 5 700 B |
+| **Re-baseline 2026-12-11 (post radio-integrity fixes)** | **31 304 text / 31 696 bin (96.8 %)** | unchanged | **~48 B in the 31 K v1 region** |
+| After Phase 1 prune | ≈ 30 400 B | ≈ 3 650 B | ≈ 2 350 B |
+| After Phase 2 (USB V2 in, v1 ASCII parser + NMEA unpack **deleted**) | ≤ 30 700 B | ≤ 4 400 B | ≥ 2 050 B |
+| After Phase 3+4 (air V2 in, v1 air shim out) | ≤ 30 100 B | ≤ 4 300 B | ≥ 2 650 B |
+| After Phase 5 (raw ADC, raw UART — now optional deep prune) | ≈ 27 100 B | ≤ 4 200 B | ≈ 5 600 B |
+
+**Re-baseline 2026-12-11.** Commits `ef07e58` + `d44b077` (paired-tracker deaf
+fix; LoRa event-loss/SPI-reentrancy fix; LDRO ordering fix; linktest DFU
+escape hatch) cost ~+112 B text / ~+350 B bin over the 2026-10-25 baseline.
+The per-step Phase-1..4 gate numbers shift up by the same amount (e.g. 1.1
+`≤ 30 850` → `≤ 30 950`). Headroom in the v1 31 K region is now ~48 B —
+**Phase 1 pruning is a prerequisite for any further firmware work**, not an
+optimisation. The linktest 22 K bench layout (`linktestbl`, LTO) still fits
+with the DFU command added (19 452 / 21 504, verified 2026-12-11).
 
 Three structural consequences of the re-baseline (decisions, not just notes):
 
@@ -112,6 +122,17 @@ Gate: none (host-side).
   where v1 semantics must be preserved exactly.
 
 **Verify:** transcript saved to `tools/bench/v1-baseline.txt`.
+
+**Re-capture required (added 2026-12-11):** the stored Nov-2026 baseline was
+captured on firmware with three active radio defects (paired tracker deaf in
+`MODE_TRACKER`; lost LoRa events stranding the radio in STDBY; LDRO=0 on the
+v1 boot path). Its transcripts contain corrupt ACKs (`T!CK`) and dead-link
+behaviour. Re-run this capture on current `main` (post `ef07e58`/`d44b077`)
+**before starting Phase 1**, so Phase 1's "v1 semantics preserved exactly"
+diffs against correct behaviour: `SCAN` → `PAIR` → ACK must be clean, and
+`T`-text must round-trip in both directions (now verified working:
+pairing ACK clean on first attempt, 10/10 frames both ways on the paired
+channel).
 
 ---
 
@@ -196,6 +217,21 @@ Gate: flash ≤ 30 100, RAM unchanged.
   the parser dies in Phase 5 anyway.
 
 **Verify:** `SET` (no args) and `SET f` over USB → `NAK` instead of a hang/0-Hz.
+
+Gate unchanged.
+
+### 1.6 (Optional, v1 stopgap) Modulation envelope validation
+
+* `LoRa_ApplyConfig` or `set_config`: reject SF/BW combos whose symbol time is
+  ≥ 32.8 ms (`ERR` from `SET`), the bench-proven corruption threshold on this
+  silicon+XTAL (2026-12-11 duration sweep: Tsym ≤ 16.4 ms clean, ≥ 32.8 ms
+  corrupt even with LDRO=1). SF11/BW62.5 and SF12/BW125/62.5 are the
+  out-of-envelope cells.
+* Motivation: v1 settings persist in flash, so a unit can sit in a
+  corrupt-prone config with no indication. ~60-100 B — only fundable after
+  1.1-1.4 land (slack is ~48 B today). V2 gets the full validation in 3.4.
+
+**Verify:** `SET s 11 b 3` → `ERR`; `SET s 10 b 3` → `OK` (Tsym 16.4 ms).
 
 Gate unchanged.
 
@@ -360,6 +396,15 @@ Gate: +400 B.
 ### 3.2 LoRa CRC enable + discovery over air V2
 
 * `lora_init`: `crcEnabled = 1` (both units — lockstep).
+  *Decision note (2026-12-11):* the radio-integrity fixes (event loss, SPI
+  reentrancy, LDRO ordering) eliminated the systematic corruption class that
+  motivated v1's CRC-off "weak packet recovery" design: every in-envelope
+  modulation (symbol time ≤ 16.4 ms, LDRO=1) now delivers byte-clean frames
+  at bench RSSI. Enabling HW CRC therefore no longer risks discarding
+  systematically-corrupted-but-recoverable frames. The app-level CRC16
+  (§7 frames) stays as planned — it still catches out-of-envelope
+  regressions and normal SNR-floor bit errors at range, which HW CRC would
+  silently drop.
 * Tracker's rx task: INQ_REQ → 500 ms-slot-keyed backlog, INQ_REP reply.
 * GS discovery path: broadcast INQ_REQ, collect INQ_REP → `EVT_DISCOVERED` /
   `EVT_DISCOVERY_DONE` to the USB plane from §2.3.
@@ -394,7 +439,28 @@ Gate: ≤ 30 000 bytes flash (deletions fund the additions here).
 3. `SEND_AIR dst=B air_type=PAIR_CMD payload=<garbage>` must be NAK'd by B
    (payload-length check) — B keeps telemetry streaming unaffected.
 
-Gate: unchanged; **Phase-3 end gate.**
+**Gate: unchanged; Phase-3 end gate.**
+
+### 3.4 Modulation envelope validation + spec envelope appendix
+
+* `LoRa_ApplyConfig`: reject symbol times ≥ 32.8 ms (return an error to the
+  USB-plane caller / refuse the config) — replaces the v1 stopgap of 1.6 with
+  a first-class rule next to the LDRO auto-computation (which already
+  encodes the 8.1 ms LDRO threshold). Bench-proven boundary on this
+  silicon+XTAL: Tsym ≤ 16.4 ms clean with LDRO=1; ≥ 32.8 ms corrupt
+  (30-47 bad bytes/frame at SNR 5-9) plus radio-level acquisition loss.
+* Verified-clean floor for the spec's channel options: SF10/BW62.5 and
+  SF11/BW125 (both Tsym 16.38 ms, ~315-350 b/s at 64 B). SF12 only at
+  BW ≥ 250 kHz.
+* `docs/COMMUNICATION_SPEC_V2.md`: add a hardware-envelope appendix row
+  (symbol-time ceiling 16.4 ms; auto-LDRO covers 8.1-16.4 ms; ≥ 32.8 ms
+  rejected) and the verified per-cell matrix reference
+  (`tools/bench/lt_matrix.py` + session log 2026-12-11).
+
+**Verify:** a config that would yield Tsym ≥ 32.8 ms is refused over USB;
+SF10/BW62.5 and SF11/BW125 cells pass a 200-frame clean check each.
+
+Gate: counts toward the Phase-3 end gate (small, ~+40 B).
 
 ---
 
@@ -550,6 +616,7 @@ within ≤ 3 s; subscriptions reapplied from device table (`SUBS_READ`).
 | v1 BT behaviour unknowingly depended upon from Java (`lastRawRemote` hack) | Phase 6.3 UI capture comparison vs pre-migration app |
 | Units in field: v1+v2 mixed fleets | Phase 7: cutover document; a v2 GS will not hear v1 trackers (v1 air parser deleted) |
 | Settings persistence deferred (v2.1) | Explicit NOT_SUPPORTED wiring + caps bit 0 = 2 so hosts adapt |
+| Symbol-time envelope: SF/BW combos with Tsym ≥ 32.8 ms corrupt silently (bench-proven 2026-12-11); v1 settings persist, so a unit can park in a bad config | Phase 1.6 stopgap (v1, optional) / Phase 3.4 validation rule (V2, first-class); spec envelope appendix; Phase-5 matrix skips out-of-envelope cells |
 
 ## Appendix — file inventory (expected net diff)
 
