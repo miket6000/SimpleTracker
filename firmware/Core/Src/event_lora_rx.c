@@ -2,6 +2,7 @@
 #include "led_sequences.h"
 #include "lora_arbitration.h"
 #include "lora_discovery.h"
+#include "v2proto.h"
 #include <string.h>
 #include <stdlib.h>
 #include "lora.h"
@@ -72,7 +73,10 @@ void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
           if (discovery_is_active()) {
             // We initiated this discovery — collect the response
             // The responder's UID is in the sender prefix [0..7]
-            discovery_add_response(senderUid, context->rssi);
+            if (discovery_add_response(senderUid, context->rssi)) {
+              // New device: stream it to the USB host (v2, Phase 2.3)
+              v2_on_discovered(uid_from_hex8(senderUid), context->rssi);
+            }
           } else {
             // We received a discovery request — reply with our UID
             // Build payload: "&<sender_uid>U<my_uid>"
@@ -151,18 +155,33 @@ void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
           break;
 
         case 'V': // Get voltage
-          if (!discovery_is_active()) {
-            // We received a voltage request — reply with our voltage.
-            // (The GS-side collection is wired to EVT_VOLTAGE in Phase 2.3.)
-            char response[28];
-            char vbuf[6];
-            itoa(context->voltage, vbuf, 10);
-            response[0] = '&';
-            strncpy(&response[1], senderUid, 8);
-            response[9] = 'V';
-            strncpy(&response[10], vbuf, sizeof(vbuf));
-            response[10 + strlen(vbuf)] = '\0';
-            lora_schedule_delayed_response((uint8_t *)response, strlen(response));
+          {
+            const char *payload = &loraMessage[OFS_PAYLOAD];
+            uint16_t payloadLen = len - OFS_PAYLOAD;
+            uint32_t sender = uid_from_hex8(senderUid);
+
+            if (payloadLen > 0 && sender != 0
+                && sender == context->voltageReqUid) {
+              // Reply to OUR request: "&<mv>" after the command char.
+              // Report to the USB host (v2, Phase 2.3) and clear the
+              // pending marker so stale replies are ignored.
+              context->voltageReqUid = 0;
+              v2_on_voltage_reply(sender, (uint16_t)atoi(payload),
+                                  context->rssi);
+            } else if (payloadLen == 0) {
+              // Unsolicited request — reply with our voltage (tracker
+              // side). Payload-bearing messages are replies, never
+              // re-answered (v1 echoed replies back and forth).
+              char response[28];
+              char vbuf[6];
+              itoa(context->voltage, vbuf, 10);
+              response[0] = '&';
+              strncpy(&response[1], senderUid, 8);
+              response[9] = 'V';
+              strncpy(&response[10], vbuf, sizeof(vbuf));
+              response[10 + strlen(vbuf)] = '\0';
+              lora_schedule_delayed_response((uint8_t *)response, strlen(response));
+            }
           }
           break;
 

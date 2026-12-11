@@ -27,6 +27,8 @@ typedef struct {
   uint8_t  pendingSF;
   uint8_t  pendingBW;
   bool     pendingConfigSwitch;
+  // UID awaiting a V reply on air (v2 VOLTAGE_REQ, Phase 2.3)
+  uint32_t voltageReqUid;
 } AppContext_t;
 
 #endif // APP_CONTEXT_H

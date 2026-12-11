@@ -76,6 +76,15 @@
 #define V2_EVT_OVERFLOW        0x08
 #define V2_EVT_LOCAL_FIX       0x09
 
+/* Subscription table (spec §4.8: max 4 rows) */
+#define V2_SUBS_MAX 4
+
+typedef struct {
+  uint32_t uid;
+  uint8_t  flags;
+  bool     used;
+} V2SubRow;
+
 /* Firmware version reported by HELLO */
 #define V2_FW_MAJOR 2
 #define V2_FW_MINOR 0
@@ -98,11 +107,24 @@ void v2_flush(void);
 /* TX helpers (frame builders + ring enqueue). */
 void v2_send_rsp_ok(uint16_t seq, const uint8_t *payload, uint16_t len);
 void v2_send_rsp_err(uint16_t seq, uint8_t code);
+void v2_send_rsp_err_detail(uint16_t seq, uint8_t code, const char *detail);
 void v2_send_evt(uint8_t ev, const uint8_t *data, uint16_t len);
 
 /* Dispatcher: one valid CMD frame. */
 void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
                  const uint8_t *payload, uint16_t len);
+
+/* Hex helpers for the v1-string air plane (UIDs travel as 8 ASCII chars).
+ * uid_from_hex8 returns 0 for a non-hex string. */
+uint32_t uid_from_hex8(const char *s);
+
+/* Hooks called from the air layer (event_lora_rx.c, main-loop context). */
+void v2_on_discovered(uint32_t uid, int8_t rssi);
+void v2_on_voltage_reply(uint32_t uid, uint16_t mv, int8_t rssi);
+
+/* Periodic work: closes finished DISCOVER windows (EVT_DISCOVERY_DONE).
+ * Call from the main loop every tick (task_usb). */
+void v2_poll(AppContext_t *ctx);
 
 /* Reset framer/ring/state (unit tests; also useful after a host reconnect
  * glitch). Does not change the HELLO-ed state. */

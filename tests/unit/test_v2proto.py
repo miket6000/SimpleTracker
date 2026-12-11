@@ -13,12 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from fwtypes import Firmware
+from fwtypes import Firmware, Event
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from v2bench import Decoder, encode_frame  # noqa: E402
 
 TYPE_CMD, TYPE_RSP_OK, TYPE_RSP_ERR, TYPE_EVT = 1, 2, 3, 4
+EVENT_LORA_TX = 2
 
 
 def device_frames(lib) -> list:
@@ -222,3 +223,148 @@ def test_radio_config_bad_args(v2) -> None:
 
     # nothing applied
     assert lib.test_config_calls() == 0
+
+
+# ---- Phase 2.3: subscriptions + DISCOVER + VOLTAGE_REQ ------------------
+
+def subs_cmd(seq: int, op: int, uid: int, flags: int | None = None) -> bytes:
+    payload = bytes([op]) + uid_bytes(uid)
+    if flags is not None:
+        payload += bytes([flags])
+    return encode_frame(TYPE_CMD, seq, payload)
+
+
+def test_subscribe_round_trip(v2) -> None:
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    uid_b = 0xECCEB7E8
+
+    f = subs_cmd(2, 0x09, uid_b, 0)
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][0] == TYPE_RSP_OK
+
+    f = subs_cmd(3, 0x0B, 0)  # SUBS_READ
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    _, _, payload = device_frames(lib)[0]
+    assert payload == bytes([1]) + uid_bytes(uid_b) + bytes([0])
+
+    f = subs_cmd(4, 0x0A, uid_b)  # UNSUBSCRIBE
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][0] == TYPE_RSP_OK
+
+    f = subs_cmd(5, 0x0B, 0)
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][2] == bytes([0])
+
+    f = subs_cmd(6, 0x0A, uid_b)  # unsubscribe again -> NO_SUB(7)
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    frames = device_frames(lib)
+    assert frames[0][0] == TYPE_RSP_ERR and frames[0][2][0] == 7
+
+
+def test_subscribe_table_full(v2) -> None:
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    seq = 2
+    for uid in (0x11111111, 0x22222222, 0x33333333, 0x44444444):
+        f = subs_cmd(seq, 0x09, uid, 0)
+        lib.v2_usb_rx(ctx_ptr, f, len(f))
+        assert device_frames(lib)[0][0] == TYPE_RSP_OK
+        seq += 1
+    f = subs_cmd(seq, 0x09, 0x55555555, 0)
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    _, _, payload = device_frames(lib)[0]
+    assert payload[0] == 3 and payload[1:] == b"SUBS_FULL"
+
+
+def test_discover_streams_events(v2) -> None:
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    lib.test_set_tick(1000)
+
+    f = encode_frame(TYPE_CMD, 2, bytes([0x05]))  # DISCOVER defaults
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][0] == TYPE_RSP_OK
+    # the v1 air SCAN-equivalent was queued
+    ev = firmware_event(lib)
+    assert ev is not None and ev.type == EVENT_LORA_TX
+    assert ctypes.string_at(ev.data) == b"&ffffffffU"
+
+    # a tracker answers: "<uid> &<gs>U<uid>" (v1 air format)
+    msg = lib_rx_message(lib, ctx_ptr, sender=b"ecceb7e8", command=b"U")
+    lib.processLoRaRx(ctx_ptr, msg, len(msg))
+    lib.v2_poll(ctx_ptr)  # events stream from the poll/tick
+    frames = device_frames(lib)
+    assert frames[0][0] == TYPE_EVT and frames[0][2] == bytes([0x01]) \
+        + uid_bytes(0xECCEB7E8) + bytes([256 - 60 & 0xFF])
+
+    # window elapses -> EVT_DISCOVERY_DONE count=1
+    lib.test_set_tick(7000)
+    lib.v2_poll(ctx_ptr)
+    frames = device_frames(lib)
+    assert frames[-1][0] == TYPE_EVT and frames[-1][2] == bytes([0x02, 1])
+
+
+def firmware_event(lib):
+    import ctypes
+    ev = Event()
+    if lib.eventQueue_pop(ctypes.byref(ev)):
+        return ev
+    return None
+
+
+def lib_rx_message(lib, ctx_ptr, sender: bytes, command: bytes,
+                   payload: bytes = b"") -> ctypes.Array:
+    # same layout fwtypes.rx_message builds: "<sender> &<dest><cmd><payload>"
+    msg = sender + b" &12345678" + command + payload
+    return ctypes.create_string_buffer(msg, 128)
+
+
+def test_discover_cancel_reports_partial(v2) -> None:
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+
+    f = encode_frame(TYPE_CMD, 2, bytes([0x05]))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    device_frames(lib)
+    f = encode_frame(TYPE_CMD, 3, bytes([0x06]))  # DISCOVER_CANCEL
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][0] == TYPE_RSP_OK
+    lib.v2_poll(ctx_ptr)
+    frames = device_frames(lib)
+    assert frames[-1][0] == TYPE_EVT and frames[-1][2] == bytes([0x02, 0])
+
+
+def test_voltage_req_and_reply(v2) -> None:
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    uid_b = 0xECCEB7E8
+
+    f = encode_frame(TYPE_CMD, 2, bytes([0x0D]) + uid_bytes(uid_b))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][0] == TYPE_RSP_OK
+    ev = firmware_event(lib)
+    assert ev is not None and ev.type == EVENT_LORA_TX
+    assert ctypes.string_at(ev.data) == b"&ecceb7e8V"
+
+    # tracker replies: "<uid> &<gs>V<_mv>"
+    msg = lib_rx_message(lib, ctx_ptr, sender=b"ecceb7e8",
+                         command=b"V", payload=b"3850")
+    lib.processLoRaRx(ctx_ptr, msg, len(msg))
+    lib.v2_poll(ctx_ptr)
+    frames = device_frames(lib)
+    assert frames[-1][0] == TYPE_EVT
+    # EVT_VOLTAGE: [ev][uid u32][mv u16le][rssi i8]; mv 3850 = 0x0F0E
+    assert frames[-1][2] == bytes([0x05]) + uid_bytes(uid_b) \
+        + (3850).to_bytes(2, "little") + bytes([256 - 60 & 0xFF])
+
+    # a stale reply (no pending request) is ignored, not re-answered
+    msg = lib_rx_message(lib, ctx_ptr, sender=b"ecceb7e8",
+                         command=b"V", payload=b"3850")
+    lib.processLoRaRx(ctx_ptr, msg, len(msg))
+    assert firmware_event(lib) is None

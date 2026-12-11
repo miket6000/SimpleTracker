@@ -26,16 +26,17 @@ void task_usb(AppContext_t *context)
         }
     }
 #else
-    // Phase 2.1: the v2 binary protocol. Drain CDC bytes into the framer
-    // (run-to-completion in the main loop, never from an IRQ), then flush
-    // the TX ring.
+    // Phase 2.x: the v2 binary protocol. Drain CDC bytes into the framer
+    // (run-to-completion in the main loop, never from an IRQ), run the
+    // periodic v2 work, then flush the TX ring.
     uint8_t buf[64];
-    while (tud_cdc_available())
+    while (tud_cdc_connected() && tud_cdc_available())
     {
         uint32_t count = tud_cdc_read(buf, sizeof(buf));
         if (count == 0) break;
         v2_usb_rx(context, buf, count);
     }
+    v2_poll(context);
     v2_flush();
 #endif
 }

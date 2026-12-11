@@ -38,3 +38,47 @@ PASS  RADIO_CONFIG sf11/bw62.5 (corrupt cell) -> BAD_ARG
 --> ASCII 'SET f 434000000\n'  <-- 0 bytes (expect 0)
 PASS  v1 ASCII garbage silently dropped
 phase2.2 bench: 8/8 checks passed
+--> seq1 00  <-- 18 B (1 frames)
+PASS  HELLO
+--> seq2 09  <-- 10 B (1 frames)
+PASS  SUBSCRIBE -> RSP_OK
+--> seq3 0B  <-- 16 B (1 frames)
+PASS  SUBS_READ shows 1 row
+--> seq4 0A  <-- 10 B (1 frames)
+PASS  UNSUBSCRIBE -> RSP_OK
+--> seq5 0B  <-- 11 B (1 frames)
+PASS  SUBS_READ empty after unsubscribe
+--> seq6 0A  <-- 11 B (1 frames)
+PASS  second UNSUBSCRIBE -> NO_SUB(7)
+--> seq7 05  <-- 38 B (3 frames)
+PASS  DISCOVER: RSP_OK streamed (9.0s)
+    EVT_DISCOVERED: uid=ecceb7e8 rssi=-32
+PASS  EVT_DISCOVERED uid=B streamed
+PASS  EVT_DISCOVERY_DONE count=1
+--> seq8 05  <-- 10 B (1 frames)
+--> seq9 06  <-- 22 B (2 frames)
+--> seq10 0B  <-- 11 B (1 frames)
+--> seq11 04  <-- 18 B (1 frames)
+FAIL  DISCOVER_CANCEL -> DONE(partial) seen
+phase2.3 bench: 9/10 checks passed
+--> seq1 00  <-- 18 B (1 frames)
+PASS  HELLO
+--> seq2 09  <-- 10 B (1 frames)
+PASS  SUBSCRIBE -> RSP_OK
+--> seq3 0B  <-- 16 B (1 frames)
+PASS  SUBS_READ shows 1 row
+--> seq4 0A  <-- 10 B (1 frames)
+PASS  UNSUBSCRIBE -> RSP_OK
+--> seq5 0B  <-- 11 B (1 frames)
+PASS  SUBS_READ empty after unsubscribe
+--> seq6 0A  <-- 11 B (1 frames)
+PASS  second UNSUBSCRIBE -> NO_SUB(7)
+--> seq7 05  <-- 38 B (3 frames)
+PASS  DISCOVER: RSP_OK streamed (9.0s)
+    EVT_DISCOVERED: uid=ecceb7e8 rssi=-32
+PASS  EVT_DISCOVERED uid=B streamed
+PASS  EVT_DISCOVERY_DONE count=1
+--> seq8 05  <-- 10 B (1 frames)
+--> seq9 06  <-- 22 B (2 frames)
+PASS  DISCOVER_CANCEL -> DONE(partial) seen
+phase2.3 bench: 10/10 checks passed

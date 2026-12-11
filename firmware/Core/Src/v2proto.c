@@ -10,6 +10,8 @@
 #include "stm32f0xx_hal.h"
 #include "setting.h"
 #include "config.h"
+#include "event.h"
+#include "lora_discovery.h"
 #include <string.h>
 
 /* ---------------------------------------------------------------------------
@@ -68,6 +70,24 @@ static V2Rx rx;
 static bool helloed;   // HELLO gate (spec §4 preamble)
 static bool v2_helloed(void);
 void v2_set_helloed(void);
+
+/* Subscription table (spec §4.8) */
+static V2SubRow subs[V2_SUBS_MAX];
+
+/* DISCOVER bookkeeping: RSP_OK was queued, DONE event still owed */
+static bool disc_report_pending;
+
+/* Hex helpers for the v1-string air plane (UIDs travel as 8 ASCII chars). */
+uint32_t uid_from_hex8(const char *s);
+
+static void uid_to_hex8(uint32_t uid, char out[9]) {
+  const char hex[] = "0123456789abcdef";
+  for (int i = 7; i >= 0; i--) {
+    out[i] = hex[uid & 0xF];
+    uid >>= 4;
+  }
+  out[8] = '\0';
+}
 
 static void crc_byte(uint8_t b) {
   rx.crc ^= (uint16_t)b << 8;
@@ -302,6 +322,35 @@ static void put_u32le(uint8_t *out, uint32_t v) {
   out[2] = (uint8_t)(v >> 16); out[3] = (uint8_t)(v >> 24);
 }
 
+static uint32_t le32(const uint8_t *p) {
+  return (uint32_t)p[0] | ((uint32_t)p[1] << 8)
+       | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+/* Queue a v1-air payload through EVENT_LORA_TX (processLoRaTx prepends our
+ * UID + space on transmission). Air stays v1 throughout Phase 2. */
+static void v2_air_tx(AppContext_t *ctx, const char *payload) {
+  static char txPayload[16];
+  strncpy(txPayload, payload, sizeof(txPayload) - 1);
+  txPayload[sizeof(txPayload) - 1] = '\0';
+  Event_t txEvent;
+  txEvent.type = EVENT_LORA_TX;
+  txEvent.data = txPayload;
+  eventQueue_push(txEvent);
+}
+
+void v2_send_rsp_err_detail(uint16_t seq, uint8_t code, const char *detail) {
+  uint8_t frame[10 + 1 + 12];
+  uint8_t p[13];
+  uint8_t n = (uint8_t)strlen(detail);
+  if (n > 12) n = 12;
+  p[0] = code;
+  memcpy(&p[1], detail, n);
+  uint16_t flen = build_frame(V2_TYPE_RSP_ERR, seq, p, (uint16_t)(1 + n), frame);
+  enqueue_frame(frame, flen);
+  v2_flush();
+}
+
 /* INFO / RADIO_READ payload from the settings table. 8 bytes for radio
  * prefix only, 16 for full INFO (spec §4.2/§4.4). */
 static uint16_t build_info(AppContext_t *ctx, uint8_t *out, bool full) {
@@ -414,10 +463,168 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
     break;
   }
 
+  case V2_OP_DISCOVER: {
+    // args [window_ms u16 = 6000][max u8 = 10], both optional by LEN
+    uint16_t window = 6000;
+    uint8_t max = 10;
+    if (len == 4) {
+      window = (uint16_t)(payload[1] | ((uint16_t)payload[2] << 8));
+      max = payload[3];
+    } else if (len != 1) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    if (discovery_is_active()) {
+      v2_send_rsp_err(seq, V2_ERR_RADIO_BUSY);
+      break;
+    }
+    discovery_start_ex(window, max);
+    // v1 air SCAN-equivalent: "&ffffffffU" broadcast (air stays v1 in 2.x)
+    v2_air_tx(ctx, "&ffffffffU");
+    disc_report_pending = true;
+    v2_send_rsp_ok(seq, NULL, 0);
+    break;
+  }
+
+  case V2_OP_DISCOVER_CANCEL:
+    discovery_cancel();   // window end is reported by v2_poll (DONE, partial)
+    v2_send_rsp_ok(seq, NULL, 0);
+    break;
+
+  case V2_OP_SUBSCRIBE: {
+    // args [uid u32][flags u8]
+    if (len != 6) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    uint32_t uid = le32(payload + 1);
+    uint8_t flags = payload[5];
+    V2SubRow *row = NULL;
+    for (uint8_t i = 0; i < V2_SUBS_MAX; i++) {
+      if (subs[i].used && subs[i].uid == uid) { row = &subs[i]; break; }
+    }
+    if (row == NULL) {
+      for (uint8_t i = 0; i < V2_SUBS_MAX; i++) {
+        if (!subs[i].used) { row = &subs[i]; break; }
+      }
+    }
+    if (row == NULL) {
+      // spec has no dedicated code for a full table; BAD_ARG + detail
+      v2_send_rsp_err_detail(seq, V2_ERR_BAD_ARG, "SUBS_FULL");
+      break;
+    }
+    // (AUTO_PAIR flag handling lands in Phase 2.4; stored either way.)
+    row->uid = uid;
+    row->flags = flags;
+    row->used = true;
+    v2_send_rsp_ok(seq, NULL, 0);
+    break;
+  }
+
+  case V2_OP_UNSUBSCRIBE: {
+    if (len != 5) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    uint32_t uid = le32(payload + 1);
+    for (uint8_t i = 0; i < V2_SUBS_MAX; i++) {
+      if (subs[i].used && subs[i].uid == uid) {
+        subs[i].used = false;
+        v2_send_rsp_ok(seq, NULL, 0);
+        return;   // (terminal)
+      }
+    }
+    v2_send_rsp_err(seq, V2_ERR_NO_SUB);
+    break;
+  }
+
+  case V2_OP_SUBS_READ: {
+    uint8_t out[1 + V2_SUBS_MAX * 5];
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < V2_SUBS_MAX; i++) {
+      if (!subs[i].used) continue;
+      put_u32le(&out[1 + n * 5], subs[i].uid);
+      out[5 + n * 5] = subs[i].flags;
+      n++;
+    }
+    out[0] = n;
+    v2_send_rsp_ok(seq, out, (uint16_t)(1 + n * 5));
+    break;
+  }
+
+  case V2_OP_VOLTAGE_REQ: {
+    // args [uid u32]; the v1 air "&<uid>V" request goes out, the reply
+    // arrives as an air message and is reported via EVT_VOLTAGE.
+    if (len != 5) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    uint32_t uid = le32(payload + 1);
+    char air[12];
+    air[0] = '&';
+    uid_to_hex8(uid, &air[1]);
+    air[9] = 'V';
+    air[10] = '\0';
+    ctx->voltageReqUid = uid;
+    v2_air_tx(ctx, air);
+    v2_send_rsp_ok(seq, NULL, 0);
+    break;
+  }
+
   default:
     // known-but-unimplemented until this opcode's phase lands (2.2..2.5)
     v2_send_rsp_err(seq, V2_ERR_NOT_SUPPORTED);
     break;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Air-layer hooks + periodic poll (Phase 2.3)
+ * ------------------------------------------------------------------------ */
+
+uint32_t uid_from_hex8(const char *s) {
+  uint32_t v = 0;
+  for (int i = 0; i < 8; i++) {
+    char c = s[i];
+    uint32_t d;
+    if (c >= '0' && c <= '9') d = (uint32_t)(c - '0');
+    else if (c >= 'a' && c <= 'f') d = (uint32_t)(c - 'a' + 10);
+    else if (c >= 'A' && c <= 'F') d = (uint32_t)(c - 'A' + 10);
+    else return 0;
+    v = (v << 4) | d;
+  }
+  return v;
+}
+
+void v2_on_discovered(uint32_t uid, int8_t rssi) {
+  uint8_t p[5];
+  put_u32le(p, uid);
+  p[4] = (uint8_t)rssi;
+  v2_send_evt(V2_EVT_DISCOVERED, p, 5);
+}
+
+void v2_on_voltage_reply(uint32_t uid, uint16_t mv, int8_t rssi) {
+  uint8_t p[7];
+  put_u32le(p, uid);
+  p[4] = (uint8_t)(mv & 0xFF);
+  p[5] = (uint8_t)(mv >> 8);
+  p[6] = (uint8_t)rssi;
+  v2_send_evt(V2_EVT_VOLTAGE, p, 7);
+}
+
+void v2_poll(AppContext_t *ctx) {
+  (void)ctx;
+  if (disc_report_pending) {
+    if (discovery_is_active()
+        && (discovery_is_complete()
+            || discovery_get_count() >= DISCOVERY_MAX_RESPONSES)) {
+      discovery_cancel();
+    }
+    if (!discovery_is_active()) {
+      uint8_t count = discovery_get_count();
+      v2_send_evt(V2_EVT_DISCOVERY_DONE, &count, 1);
+      disc_report_pending = false;
+    }
   }
 }
 
@@ -434,6 +641,8 @@ void v2_reset(void) {
   memset(&rx, 0, sizeof(rx));
   tx.len = 0;
   tx.flushed = 0;
+  memset(subs, 0, sizeof(subs));
+  disc_report_pending = false;
   // helloed / evt_seq intentionally preserved
 }
 

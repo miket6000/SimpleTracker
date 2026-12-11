@@ -14,6 +14,18 @@
 void discovery_start(void);
 
 /**
+ * Start a discovery window with a custom window/early-exit max (v2
+ * DISCOVER args, spec §4.5). Clears any previous results.
+ */
+void discovery_start_ex(uint32_t window_ms, uint8_t max);
+
+/**
+ * End the window early (v2 DISCOVER_CANCEL). Results collected so far
+ * stay readable until the next start.
+ */
+void discovery_cancel(void);
+
+/**
  * Add a discovered device response. Deduplicates by UID.
  *
  * @param uid    Pointer to 8-char UID string (not null-terminated required)
@@ -23,7 +35,8 @@ void discovery_start(void);
 bool discovery_add_response(const char *uid, int16_t rssi);
 
 /**
- * Check if the discovery window has elapsed.
+ * Check if the discovery window has elapsed (or the max unique count was
+ * reached).
  *
  * @return true if the window has closed
  */
@@ -35,6 +48,13 @@ bool discovery_is_complete(void);
  * @return true if active
  */
 bool discovery_is_active(void);
+
+/**
+ * Access one collected row (for the v2 event stream).
+ * @return true if row i exists
+ */
+bool discovery_get_row(uint8_t i, char uidOut[DISCOVERY_UID_LEN + 1],
+                       int16_t *rssi);
 
 /**
  * Format all discovery results into a string for readback by the PC.

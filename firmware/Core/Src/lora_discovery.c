@@ -7,16 +7,36 @@ typedef struct {
   char     uids[DISCOVERY_MAX_RESPONSES][DISCOVERY_UID_LEN + 1];
   int16_t  rssi[DISCOVERY_MAX_RESPONSES];
   uint8_t  count;
+  uint8_t  max;      // v2 early-exit unique count (default DISCOVERY_MAX_RESPONSES)
   bool     active;
   uint32_t startTime;
+  uint32_t windowMs;
 } DiscoveryState_t;
 
 static DiscoveryState_t discovery = { .count = 0, .active = false };
 
 void discovery_start(void) {
+  discovery_start_ex(DISCOVERY_WINDOW_MS, DISCOVERY_MAX_RESPONSES);
+}
+
+void discovery_start_ex(uint32_t window_ms, uint8_t max) {
   discovery.count = 0;
   discovery.active = true;
   discovery.startTime = HAL_GetTick();
+  discovery.windowMs = window_ms;
+  discovery.max = max ? max : DISCOVERY_MAX_RESPONSES;
+}
+
+void discovery_cancel(void) {
+  discovery.active = false;
+}
+
+bool discovery_get_row(uint8_t i, char uidOut[DISCOVERY_UID_LEN + 1],
+                       int16_t *rssi) {
+  if (i >= discovery.count) return false;
+  memcpy(uidOut, discovery.uids[i], DISCOVERY_UID_LEN + 1);
+  *rssi = discovery.rssi[i];
+  return true;
 }
 
 bool discovery_add_response(const char *uid, int16_t rssi) {
@@ -43,7 +63,8 @@ bool discovery_add_response(const char *uid, int16_t rssi) {
 
 bool discovery_is_complete(void) {
   if (!discovery.active) return false;
-  return (HAL_GetTick() - discovery.startTime) >= DISCOVERY_WINDOW_MS;
+  return (HAL_GetTick() - discovery.startTime) >= discovery.windowMs
+         || discovery.count >= discovery.max;
 }
 
 bool discovery_is_active(void) {
@@ -80,5 +101,7 @@ void unit_test_reset_discovery(void) {
   discovery.count = 0;
   discovery.active = false;
   discovery.startTime = 0;
+  discovery.windowMs = DISCOVERY_WINDOW_MS;
+  discovery.max = DISCOVERY_MAX_RESPONSES;
 }
 #endif
