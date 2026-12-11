@@ -113,6 +113,44 @@ def test_set_get_missing_tokens_reply_nak(firmware: Firmware) -> None:
     assert "NAK" in firmware.printed
 
 
+def test_set_modulation_envelope(firmware: Firmware) -> None:
+    """Phase 1.6: SET refuses symbol-time cells proven to corrupt
+    (>= 32.8 ms) while keeping the verified-clean floor cells."""
+    _register_parser(firmware)
+    firmware.add_command(
+        b"SET", ctypes.cast(firmware.lib.set_config, ctypes.c_void_p)
+    )
+
+    # defaults: s=9, b=4 (125 kHz)
+    firmware.lib.cmd_read_input(b"SET b 3\n", 8)  # sf9/62.5k = 12.8 ms
+    assert "OK" in firmware.printed
+    firmware.lib.test_print_clear()
+
+    firmware.lib.cmd_read_input(b"SET s 11\n", 9)  # sf11/62.5k = 32.8 ms
+    assert "ERR" in firmware.printed
+    firmware.lib.test_print_clear()
+
+    firmware.lib.cmd_read_input(b"SET s 10\n", 9)  # sf10/62.5k = 16.4 ms (clean floor)
+    assert "OK" in firmware.printed
+    firmware.lib.test_print_clear()
+
+    firmware.lib.cmd_read_input(b"SET s 12\n", 9)  # sf12/62.5k = 65.5 ms
+    assert "ERR" in firmware.printed
+    firmware.lib.test_print_clear()
+
+    firmware.lib.cmd_read_input(b"SET b 5\n", 8)  # sf10/250k = 4.1 ms
+    assert "OK" in firmware.printed
+    firmware.lib.test_print_clear()
+
+    firmware.lib.cmd_read_input(b"SET s 12\n", 9)  # sf12/250k = 16.4 ms (clean)
+    assert "OK" in firmware.printed
+    firmware.lib.test_print_clear()
+
+    firmware.lib.cmd_read_input(b"SET b 4\n", 8)  # sf12/125k = 32.8 ms (corrupt cell)
+    assert "ERR" in firmware.printed
+    firmware.lib.test_print_clear()
+
+
 def test_dfu_command_replies_ok_and_requests_bootloader(firmware: Firmware) -> None:
     firmware.add_command(b"DFU", ctypes.cast(firmware.lib.dfu, ctypes.c_void_p))
 

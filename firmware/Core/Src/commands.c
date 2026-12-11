@@ -187,7 +187,20 @@ void set_config(void *parameter) {
   if (s != NULL) {
     // Phase 1.3: the flash filesystem is deleted - settings are volatile
     // (runtime-only). They fall back to the compiled defaults on boot.
-    s->value = atoi(value_str);
+    uint32_t value = atoi(value_str);
+    // Phase 1.6 stopgap: reject out-of-envelope modulation before applying
+    // (the corrupt-prone cells are SF11/BW62.5 and SF12/BW125/BW62.5).
+    if (label[0] == 's' || label[0] == 'b') {
+      uint8_t sf = (label[0] == 's') ? (uint8_t)value
+                                     : (uint8_t)setting('s')->value;
+      uint8_t bw = (label[0] == 'b') ? (uint8_t)value
+                                     : (uint8_t)setting('b')->value;
+      if (!lora_envelope_ok(sf, bw)) {
+        print("ERR");
+        return;
+      }
+    }
+    s->value = value;
     print("OK");
   } else {
     print("ERR"); // invalid label

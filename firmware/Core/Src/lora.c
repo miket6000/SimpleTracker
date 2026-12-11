@@ -221,16 +221,7 @@ void LoRa_ApplyConfig(LoRa_t *l, uint32_t freq, uint8_t sf, uint8_t bw)
     // were bit-perfect. The datasheet mandates LDRO only above 16 ms, but
     // this silicon revision needs it from ~8 ms up. SF12 uniformly requires
     // it regardless of silicon revision.
-    uint32_t bw_hz, sym_us;
-    if      (l->bandwidth == (uint8_t)LORA_BW_7)   bw_hz = 7800UL;
-    else if (l->bandwidth == (uint8_t)LORA_BW_31)  bw_hz = 31250UL;
-    else if (l->bandwidth == (uint8_t)LORA_BW_41)  bw_hz = 41700UL;
-    else if (l->bandwidth == (uint8_t)LORA_BW_62)  bw_hz = 62500UL;
-    else if (l->bandwidth == (uint8_t)LORA_BW_125) bw_hz = 125000UL;
-    else if (l->bandwidth == (uint8_t)LORA_BW_250) bw_hz = 250000UL;
-    else if (l->bandwidth == (uint8_t)LORA_BW_500) bw_hz = 500000UL;
-    else                                           bw_hz = 125000UL;   // incl. the 0x08 alias pair (10.4k/20.8k mis-mapped in enum)
-    sym_us = ((1UL << l->spreadingFactor) * 1000000UL) / bw_hz;
+    uint32_t sym_us = ((1UL << l->spreadingFactor) * 1000000UL) / LORA_bw_hz(l->bandwidth);
     l->ldroEnabled = (sym_us >= 8100UL) ? 1 : 0;  // 2^9/62.5k = 8192 us
 
     uint8_t mod[5] = {

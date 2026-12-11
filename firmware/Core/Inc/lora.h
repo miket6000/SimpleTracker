@@ -65,6 +65,34 @@ typedef enum {
     LORA_CR_4_8
 } LoRaCodingRate_t;
 
+/* Effective bandwidth in Hz for a LoRaBandwidth_t code. Single source of
+   truth for the LDRO calculation (lora.c) and the modulation envelope guard
+   (commands.c). The 0x08 alias pair (10.4k/20.8k) is mis-mapped in the enum;
+   it and any unknown code fall back to 125 kHz, as LoRa_ApplyConfig did. */
+static inline uint32_t LORA_bw_hz(uint8_t bw) {
+    switch (bw) {
+    case (uint8_t)LORA_BW_7:   return 7800UL;
+    case (uint8_t)LORA_BW_31:  return 31250UL;
+    case (uint8_t)LORA_BW_41:  return 41700UL;
+    case (uint8_t)LORA_BW_62:  return 62500UL;
+    case (uint8_t)LORA_BW_125: return 125000UL;
+    case (uint8_t)LORA_BW_250: return 250000UL;
+    case (uint8_t)LORA_BW_500: return 500000UL;
+    default:                   return 125000UL;
+    }
+}
+
+/* Phase 1.6 v1 stopgap: modulation envelope validation.
+   Bench-proven boundary on this silicon+XTAL (2026-12-11 duration sweep):
+   symbol time <= 16.4 ms delivers byte-clean frames with LDRO=1, while
+   >= 32.8 ms corrupts frames and adds radio-level acquisition loss. The
+   24 ms threshold sits between the two (no tested cell lies between
+   16.4 ms and 24.6 ms; SF10/BW41 at 24.6 ms is untested and rejected). */
+static inline bool lora_envelope_ok(uint8_t sf, uint8_t bw) {
+    if (sf < 5 || sf > 12) return false;  // SX1262-valid spreading factors
+    return ((1UL << sf) * 1000000UL) / LORA_bw_hz(bw) <= 24000UL;
+}
+
 typedef enum {
     LORA_TX_POWER_M9_DBM = -0x09,
     LORA_TX_POWER_M8_DBM = -0x08,
