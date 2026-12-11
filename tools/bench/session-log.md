@@ -844,3 +844,59 @@ Phase 3.2 CRC decision note (corruption class eliminated in-envelope);
 new 1.6 (v1 stopgap) + 3.4 (V2) modulation envelope validation; risk-ledger row;
 Phase-5 matrix skips out-of-envelope cells, adds SF10/62.5 + SF11/125 boundary
 cells. Old "arrest 40-70% loss / v1 corruption" plan items CLOSED.
+
+## 2026-12-11 (late): V2 plan Phase 0.2 re-capture + Phase 1 pruning COMPLETE
+Bench units d0f85e68 (A, hub port 1) + ecceb7e8 (B, hub port 2), both flashed
+per step via tools/dfu_flash.py (now with a UID liveness probe so stale CDC
+corpse nodes after VBUS cuts are skipped, commit 5dd4236).
+
+### Phase 0.2 baseline re-capture (commit 39feebc)
+- New tools/bench/phase02_recapture.py: FACTORY both units (plain REBOOT is
+  NOT enough - the v1 flash filesystem persisted b=4 from an old HIL session
+  across reboots), v1smoke core, SCAN->B, PAIR -> byte-clean ACK
+  (<uid> &<gs>TACK), T text round-trip byte-clean BOTH directions
+  (RSSI -32..-33). Transcript appended to tools/bench/v1-baseline.txt.
+- v1smoke harness fix: "GET b == 3" was wrong - compiled default is
+  LORA_BW_125 (=4) since commit 22588f1; the Nov-8 capture passing ==3 was
+  coincidental (that unit carried a stale persisted value). Smoke now
+  restores the unit's own value. V2 plan's "DEFAULT_BW = 62.5k" remark
+  corrected too.
+
+### Phase 1 (all six steps landed, each flashed + v1smoke-verified)
+- 1.1 44f38b6: ST USB stack remnant deleted (hpcd, MX_USB_PCD_Init, dead
+  usb_state_t/USB_Connect; appContext.usb member; hal_pcd*/ll_usb out of the
+  Makefile; usbd_cdc_if.c (never compiled) deleted; HAL_PCD_MODULE_ENABLED
+  off). New USB_ClockInit() keeps only clock+NVIC (TinyUSB cannot do those).
+  31024/31412 (-280 text; plan est -450 too high - ST buffers never linked).
+- 1.2 b023386: print() H2 fix: honours tud_cdc_write() return; refused bytes
+  staged in a 256 B hold, drained by print_flush() on the task_usb tick (no
+  busy-wait, memmove avoided - it pulled 176 B libc and overflowed the 31 K
+  region); CFG_TUD_CDC_TX_BUFSIZE 64->256. H2 verified by NEW HOST TESTS:
+  real usb.c compiled against a fake 64 B CDC (stubs/tusb.h, fakes.c) - 120 B
+  print survives FIFO-refill cycles with zero truncation; ordering +
+  disconnect-reset covered. Bench >64 B response (R-with-NMEA) still needs a
+  GPS fix - not available on bench, covered by host tests. 31232/31620 (+208).
+- 1.3 cfb23c6: filesystem.c/.h + flash.c/.h deleted; SET applies runtime-only
+  (no fs_save/full-erase retry); erase_flash deleted; FACTORY = setting_reset
+  + reboot; get_settings() dead; HAL_FLASH stays ON (dfu.c page-0 erase).
+  Spec 2.9: settings volatile; b default corrected to 4. 30528/30916 (-704,
+  est -760). Bench: SET b 2 -> GET 2, REAL VBUS cycle -> GET b = 4 (default).
+- 1.4 7b45ed5: TIM16 deleted (htim16 write-only); hal_tim.c/ex + HAL_TIM
+  module off too. task.c pulls main.h for HAL_GetTick. 30208/30596 (-320).
+- 1.5 5feb7be: M3 - SET/GET missing-token guards reply NAK. The pre-fix
+  crash reproduced live in the host build ('SET' first-ever command ->
+  segfault at set_config via label[0] on NULL). 30248/30636 (+40).
+- 1.6 be94b31: envelope stopgap - lora.h LORA_bw_hz() (single bw table, now
+  shared with the LDRO calc) + lora_envelope_ok() (SF 5..12, Tsym <= 24 ms);
+  set_config validates the resulting combo before applying (ERR, not
+  applied). Bench: SET b 3 OK / SET s 11 ERR (s stays 9) / SET s 10 OK.
+  30388/30776 (+140).
+- END-TO-END REGRESSION on final Phase-1 image: full phase02 battery re-run:
+  PASS, byte-clean PAIR ACK + text both directions - v1 semantics preserved.
+- Process gotchas: tests/unit conftest only rebuilds the .so when missing -
+  after firmware edits run `rm -rf tests/unit/build && make` or `just test`,
+  else pytest runs stale code (bit me in 1.5). TEST=1 build no longer fits
+  the 31 K region (+228 over) - Phase 2 deletions will re-open it.
+- Phase-1 end sizes: 30388 text / 30776 bin (~1.0 KB slack in the 31 K
+  region), bss 4824 (was 5384). Plan updated with measured table; per-step
+  gate estimates proved systematically optimistic, deltas are the truth.

@@ -123,20 +123,46 @@ Gate: none (host-side).
 
 **Verify:** transcript saved to `tools/bench/v1-baseline.txt`.
 
-**Re-capture required (added 2026-12-11):** the stored Nov-2026 baseline was
+**Re-capture DONE (2026-12-11, commit `39feebc`):** the stored Nov-2026 baseline was
 captured on firmware with three active radio defects (paired tracker deaf in
 `MODE_TRACKER`; lost LoRa events stranding the radio in STDBY; LDRO=0 on the
 v1 boot path). Its transcripts contain corrupt ACKs (`T!CK`) and dead-link
-behaviour. Re-run this capture on current `main` (post `ef07e58`/`d44b077`)
-**before starting Phase 1**, so Phase 1's "v1 semantics preserved exactly"
-diffs against correct behaviour: `SCAN` → `PAIR` → ACK must be clean, and
-`T`-text must round-trip in both directions (now verified working:
-pairing ACK clean on first attempt, 10/10 frames both ways on the paired
-channel).
+behaviour. Re-captured on post-fix `main` via
+`tools/bench/phase02_recapture.py` (transcript appended to
+`tools/bench/v1-baseline.txt`): FACTORY both units, v1smoke core, `SCAN`
+sees B, `PAIR` ACK byte-clean (`<uid> &<gs>TACK`), and `T`-text
+round-trips byte-clean in both directions (RSSI −32/−33). Re-run at the end
+of Phase 1 on the pruned firmware: identical PASS.
+Note: the v1smoke `GET b == 3` expectation was a harness bug — the compiled
+default is `DEFAULT_BW = LORA_BW_125` (`4`) since commit `22588f1`; the
+smoke now restores the unit's own value.
 
 ---
 
 ## Phase 1 — Dead-code pruning, v1 semantics unchanged (flash + RAM recovery)
+
+**Status: DONE (2026-12-11, commits `44f38b6` 1.1, `b023386` 1.2, `cfb23c6`
+1.3, `7b45ed5` 1.4, `5feb7be` 1.5, `be94b31` 1.6).** All six steps landed,
+each flashed to both bench units and verified with the v1 smoke; the full
+Phase-0.2 battery (PAIR ACK + text round-trip) re-ran clean on the final
+Phase-1 image. Measured sizes below — the plan's per-step gate estimates
+proved systematically optimistic (several assumed the never-compiled
+ST-CDC buffers were linked), so the *measured deltas* are the record of
+truth:
+
+| Step | Flash (text / bin) | Δ text | Gate note |
+|---|---|---|---|
+| Re-baseline (pre-Phase-1) | 31 304 / 31 696 | — | ~48 B slack |
+| 1.1 ST USB remnant | 31 024 / 31 412 | −280 | est. −450 (ST-CDC buffers were never linked) |
+| 1.2 print() H2 fix | 31 238 / 31 636 → final 31 232 / 31 620 | +208 | est. +50 (see commit for memmove story) |
+| 1.3 filesystem delete | 30 528 / 30 916 | −704 | est. −760 ✓ |
+| 1.4 TIM16 + hal_tim | 30 208 / 30 596 | −320 | est. −100 (hal_tim.c removal paid extra) |
+| 1.5 M3 NAK guards | 30 248 / 30 636 | +40 | est. +40 ✓ |
+| 1.6 envelope stopgap | 30 388 / 30 776 | +140 | est. 60–100 |
+
+Phase-1 end state: **30 388 text / 30 776 bin (~1 000 B slack in the 31 K
+region)**, bss 4 824 (was 5 384; the −728 B from 1.1 funded the 1.2 buffers
++256 B). Phase 2 headroom restored.
 
 Each step = one commit, build + `arm-none-eabi-size`, then the same v1 smoke
 test over USB. No v1 spec/behaviour changes in this phase (except H2, which is
