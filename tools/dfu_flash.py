@@ -177,6 +177,16 @@ def probe_uid(port_path: str, timeout: float = 2.0) -> str | None:
         return None
 
 
+def cdc_is_live(port) -> bool:
+    """True when the CDC node answers a ``UID`` probe.
+
+    The kernel can keep a stale tty node after a hub VBUS cut or HIL teardown
+    (still VID:PID+location, opens fine, reads EOF) — a liveness probe stops
+    the tool writing a firmware image into a corpse node.
+    """
+    return probe_uid(str(getattr(port, "device", "")), timeout=1.0) is not None
+
+
 def enter_dfu(port_path: str) -> str:
     """Send the ``DFU`` command; returns the reply (empty when it races the
     disconnect, which is fine — the df11 enumeration is the real check)."""
@@ -216,6 +226,12 @@ def targets_from_cdc() -> list[Target]:
         path = devpath(getattr(port, "location", None))
         if not path:
             continue
+        if not cdc_is_live(port):
+            log(
+                f"ignoring stale CDC node {port.device} "
+                f"(UID probe failed — likely a corpse node after a VBUS cut)"
+            )
+            continue
         hub, port_num = hub_and_port(path)
         targets.append(
             Target(
@@ -254,9 +270,10 @@ def flash_unit(target: Target, binary: Path, uhubctl: str, use_sudo: bool) -> No
         # Re-resolve the CDC node here: another unit's flash cycle in the same
         # run may have renumbered the tty devices since the snapshot was taken.
         fresh = [p for p in ports_of(TRACKER_VID_PID) if p.serial_number == target.uid]
+        fresh = [p for p in fresh if cdc_is_live(p)]
         if not fresh:
             raise RuntimeError(
-                f"unit {target.uid} disappeared before its DFU command could be sent"
+                f"unit {target.uid} has no live CDC node to receive the DFU command"
             )
         log("  sending DFU command")
         reply = enter_dfu(str(fresh[0].device))
