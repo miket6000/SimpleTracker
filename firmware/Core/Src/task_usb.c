@@ -1,7 +1,6 @@
 #include "usb.h"
 #include "tusb.h"
 #include "app_context.h"
-
 #include "command.h"
 
 void task_usb(AppContext_t *context)

@@ -29,8 +29,6 @@
 #include "clock.h"
 #include "board.h"
 #include "usb.h"
-#include "usbd_conf.h"
-#include "usbd_core.h"
 #include "led.h"
 #include "led_sequences.h"
 #include "app_context.h"
@@ -177,7 +175,7 @@ int main(void) {
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_SPI1_Init();
-  MX_USB_PCD_Init();   // sets up USB clock/pin mux; TinyUSB assumes it
+  USB_ClockInit();   // USB clock + NVIC; TinyUSB drives the peripheral
   boot_breadcrumb(4);  /* GPIO+SPI+USB PCD init done */
 #ifndef APP_LINKTEST
   MX_USART2_UART_Init();

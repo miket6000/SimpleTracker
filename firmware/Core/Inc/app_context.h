@@ -23,7 +23,6 @@ typedef struct {
   int16_t rssi;
   uint8_t loraRxLen;
   uint8_t mode;
-  usb_state_t *usb;
   uint16_t voltage;
   // Pending LoRa config (applied after ACK TX completes)
   uint32_t pendingFreq;

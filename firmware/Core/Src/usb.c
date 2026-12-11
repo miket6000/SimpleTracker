@@ -1,13 +1,6 @@
 #include "usb.h"
 #include "tusb.h"
-
-PCD_HandleTypeDef hpcd_USB_FS;
-
-usb_state_t usb = {
-    .rx_buffer_index = 0,
-    .tx_buffer_index = 0,
-    .connected = false
-};
+#include <stdlib.h>
 
 void print(char *str)
 {
@@ -29,7 +22,7 @@ void print_byte(uint8_t byte)
     } else {
       itoa(byte, buf, 3);
     }
-    
+
     print(buf);
 }
 
@@ -42,37 +35,13 @@ void print_bytes(uint8_t *bytes, uint8_t len)
     }
 }
 
-void USB_Connect(void)
+void USB_ClockInit(void)
 {
-    usb.connected = true;
-}
+  // TinyUSB's dcd_stm32_fsdev drives the USB peripheral itself (Phase 1.1:
+  // the ST HAL_PCD stack was removed). All it needs from us is the
+  // peripheral clock and the shared USB interrupt.
+  __HAL_RCC_USB_CLK_ENABLE();
 
-void USB_Disconnect(void)
-{
-    usb.connected = false;
-}
-
-void MX_USB_PCD_Init(void)
-{
-  __HAL_RCC_USB_CLK_ENABLE();      // Enable USB peripheral clock
-
-  hpcd_USB_FS.Instance = USB;
-
-  hpcd_USB_FS.Init.dev_endpoints = 8;
-  hpcd_USB_FS.Init.speed = PCD_SPEED_FULL;
-  hpcd_USB_FS.Init.ep0_mps = PCD_EP0MPS_64;
-  hpcd_USB_FS.Init.phy_itface = PCD_PHY_EMBEDDED;
-  hpcd_USB_FS.Init.Sof_enable = DISABLE;
-  hpcd_USB_FS.Init.low_power_enable = DISABLE;
-  hpcd_USB_FS.Init.lpm_enable = DISABLE;
-  hpcd_USB_FS.Init.battery_charging_enable = DISABLE;
-
-  if (HAL_PCD_Init(&hpcd_USB_FS) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  // Enable USB interrupt
   HAL_NVIC_SetPriority(USB_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(USB_IRQn);
 }
