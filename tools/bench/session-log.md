@@ -900,3 +900,75 @@ corpse nodes after VBUS cuts are skipped, commit 5dd4236).
 - Phase-1 end sizes: 30388 text / 30776 bin (~1.0 KB slack in the 31 K
   region), bss 4824 (was 5384). Plan updated with measured table; per-step
   gate estimates proved systematically optimistic, deltas are the truth.
+
+## 2026-12-12: V2 migration Phase 2 COMPLETE (USB plane speaks v2)
+Six commits, each with host unit tests + bench verification. Both units on
+the Phase-2.5 image (30804 text / 31144 bin, ~1.6 K free in the 32 K region).
+
+### 2.0 (2b81445): ASCII interpreter + NMEA path deleted
+- commands.c gone; command.c kept for the LINKTEST build only (bench
+  console still drives it). main.c drops all cmd_add wiring; task_usb RX
+  drain linktest-only (device "responds only to garbage" until 2.1).
+- gps_unpack_to_nmea + formatters deleted; lastLoraMessage/lastGpsSentence
+  fields gone. -4500 text (strtok/strtol libc fell with the parser).
+- NOTE: HIL GPS tests lose GPSINJ (serial command died with the parser).
+
+### 2.1 (925f83b): v2proto
+- CRC16-CCITT-FALSE nibble table, byte-at-a-time RX framer (sync scan,
+  LEN<=128, CRC check, silent drop + drop counter), 256 B TX ring with
+  return-aware flush + EVT_OVERFLOW eviction, HELLO gate.
+- SPEC BUG FOUND: Appendix B nibble table had transcription errors
+  (entries 6..15) and failed its own Appendix A vectors; corrected in the
+  spec + code, verified vs v2bench bit-serial codec (300 random cases).
+- Bench-only opcode 0xF0 DFU_BOOT replaces the ASCII DFU command;
+  dfu_flash.py tries it first (ASCII fallback), liveness probe now
+  protocol-agnostic (v2 HELLO frame first, UID fallback).
+- Bench: HELLO x10 + corrupt sandwich -> exactly 10 clean RSP_OK
+  (phase2_framer_test.py, hex transcript).
+
+### 2.2 (7a5242b): INFO/RADIO_CONFIG/RADIO_READ
+- RADIO_CONFIG = v1 'C' logic + cr/tx_power; ranges per spec 4.3;
+  envelope stopgap guards it (SF11/BW62.5 -> BAD_ARG). Bench 8/8
+  (incl. v1 ASCII garbage silently dropped).
+
+### 2.3 (e7a5c3e): subscriptions + DISCOVER + VOLTAGE_REQ (air v1)
+- 4-row sub table; DISCOVER reuses '&ffffffffU' (window/max args,
+  RADIO_BUSY while active); v1 air '&<uid>V' request for voltage.
+- lora_discovery: start_ex(window,max)/cancel/get_row. event_lora_rx:
+  GS-side 'U' collects -> EVT_DISCOVERED; 'V' handler distinguishes
+  replies (EVT_VOLTAGE, pending-uid check) from requests (v1 echoed
+  replies back and forth). Window end via v2_poll on the task_usb tick.
+- Bench 10/10: EVT_DISCOVERED uid=B rssi=-32, DONE count=1, cancel
+  partial, NO_SUB.
+
+### 2.4 (e415150): PAIR + AUTO_PAIR + pair/telemetry/offline events
+- PAIR -> v1 air '&<uid>T<f>,<s>,<b>'; pending config + apply-on-ACK
+  stay v1; re-pair paired uid -> BLOCKED(8); SUBSCRIBE AUTO_PAIR skips
+  re-issue when already paired; 8 s timeout -> EVT_PAIR_STATUS TIMEOUT.
+- v1 binary GPS frame -> EVT_TELEMETRY [uid][rssi][pkt19] for subscribed
+  uids; EVT_OFFLINE (10 s silence) exactly once (came in from the 2.4
+  verify list though the plan deferred it to Phase 4).
+- dfu_flash: units stuck in DFU now ALWAYS merged into the target list
+  (previously invisible when any CDC unit was alive - cost a manual
+  dfu-util recovery today).
+- Bench 7/7: AUTO_PAIR ACKED 0.5 s, channel applied, EVT_OFFLINE once at
+  age=10 s, DISCOVER recovery after B power cycle. Gotcha: the bench
+  script must REBOOT A too - paired_uid/paired_valid are runtime state
+  (second AUTO_PAIR legitimately skips re-issue).
+
+### 2.5 (a9a3954): DBG + DEBUG_MODE + SETTINGS + FACTORY
+- DEBUG_MODE gates TYPE_DBG 'RX len=N rssi=X' lines from the air layer.
+- SETTINGS_GET/SET (immediate radio re-apply + envelope stopgap);
+  SAVE/RELOAD/FACTORY -> NOT_SUPPORTED (caps bit2=0). get_settings()
+  un-deleted.
+- HARDWARE-FOUND FIX: v2_flush never called tud_cdc_write_flush - frames
+  sat in the TinyUSB FIFO until an unrelated print() flush ran; REBOOT
+  reset the chip before any other flush could run, losing its RSP_OK.
+- Bench 13/13 (DBG lines from real air traffic, settings round-trip,
+  persistence stubs, REBOOT reply + defaults after reboot).
+
+### Phase-2 end state
+- 30804 text / 31144 bin; bss 4736. 56 unit tests. Gate note: the
+  per-step gates were sized for the 31 K region (pre-21db46d); the
+  Phase-2 end gate 30600 was missed by 204 B but the 32 K widening gives
+  ~1.6 K free. Next: Phase 3 (air plane V2, lockstep flash of A+B).

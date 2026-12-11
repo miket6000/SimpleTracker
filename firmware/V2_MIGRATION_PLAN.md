@@ -274,6 +274,35 @@ Gate unchanged.
 
 ## Phase 2 — USB-plane V2 (device speaks v2 bytes; air plane still v1)
 
+**Status: DONE (2026-12-12, commits `2b81445` 2.0, `925f83b` 2.1,
+`7a5242b` 2.2, `e7a5c3e` 2.3, `e415150` 2.4, `a9a3954` 2.5).** Every
+sub-step landed with host unit tests (56 green) and its own bench
+verification script under `tools/bench/phase2*_*.py` (transcripts in
+`tools/bench/phase2-framer.txt`).
+
+Measured sizes (the per-step gates below were sized for the 31 K region
+*before* `21db46d` widened it to 32 K — the Phase-2 end gate `≤ 30 600`
+is met at **30 804 text / 31 144 bin** with ~1.6 K still free):
+
+| Step | text / bin | note |
+|---|---|---|
+| 2.0 parser + NMEA delete | 25 888 / 26 224 | −4 500 text (strtok/strtol libc fell too); parser kept for the linktest build only |
+| 2.1 v2proto + HELLO | 27 620 / 27 956 | CRC/framer/ring/dispatcher; spec App. B CRC table had errors — fixed in the spec |
+| 2.2 INFO/RADIO_* | 28 060 / 28 396 | envelope stopgap guards RADIO_CONFIG |
+| 2.3 subs + DISCOVER | 29 132 / 29 468 | v1 air SCAN/V formats reused |
+| 2.4 PAIR/AUTO_PAIR | 30 188 / 30 528 | + telemetry/offline events (offline came in from the 2.4 verify list) |
+| 2.5 DBG/SETTINGS | 30 804 / 31 144 | end gate |
+
+Additions beyond the plan text, all documented in the commits:
+* Bench-only opcode `0xF0 DFU_BOOT` (the ASCII `DFU` died with the
+  parser; `tools/dfu_flash.py` tries it first, ASCII fallback).
+* `REBOOT` implemented in 2.1 (needed for hands-free flashing).
+* Offline watcher (EVT_OFFLINE) implemented in 2.4 (the plan's own 2.4
+  verify list demands it, though the plan deferred it to Phase 4).
+* `v2_flush` endpoint-kick fix (hardware-found: frames sat in the
+  TinyUSB FIFO until an unrelated `print()` flush ran; REBOOT lost its
+  RSP_OK — commit `a9a3954`).
+
 Everything in §3–§6 of the V2 spec, machine-tested, while the air plane keeps
 its v1 ASCII format. This is the largest firmware diff; it is **staged in
 sub-steps with the hard rule that nothing on-air changes in this phase**, so
