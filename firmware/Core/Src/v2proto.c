@@ -4,6 +4,7 @@
  */
 
 #include "v2proto.h"
+#include "v2air.h"
 #include "usb.h"
 #include "tusb.h"
 #include "dfu.h"
@@ -11,6 +12,7 @@
 #include "setting.h"
 #include "config.h"
 #include "event.h"
+#include "event_processors.h"
 #include "lora_discovery.h"
 #include <string.h>
 
@@ -353,6 +355,17 @@ static void v2_air_tx(AppContext_t *ctx, const char *payload) {
   eventQueue_push(txEvent);
 }
 
+/* Phase 3.1: queue a v2 binary air frame through EVENT_LORA_TX_AIR. */
+static void v2_air_send(AppContext_t *ctx, uint32_t dst, uint8_t type,
+                        const uint8_t *payload, uint8_t len) {
+  V2AirTx_t *t = air_tx_immediate();
+  t->len = (uint8_t)v2air_build(t->frame, ctx->uid, dst, type, payload, len);
+  Event_t e;
+  e.type = EVENT_LORA_TX_AIR;
+  e.data = t;
+  eventQueue_push(e);
+}
+
 void v2_send_rsp_err_detail(uint16_t seq, uint8_t code, const char *detail) {
   uint8_t frame[10 + 1 + 12];
   uint8_t p[13];
@@ -558,6 +571,20 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
       break;
     }
     debug_mode = (payload[1] != 0);
+    v2_send_rsp_ok(seq, NULL, 0);
+    break;
+  }
+
+  case V2_OP_SEND_AIR: {
+    // args [dst u32][air_type u8][air_payload <= 24] (spec §4.11);
+    // Phase 3.1 bench mechanism: send raw v2 air frames (vectors, NAK tests)
+    if (len < 6 || len > 6 + 24) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    uint32_t dst = le32(payload + 1);
+    uint8_t atype = payload[5];
+    v2_air_send(ctx, dst, atype, payload + 6, (uint8_t)(len - 6));
     v2_send_rsp_ok(seq, NULL, 0);
     break;
   }

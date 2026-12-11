@@ -96,6 +96,7 @@ Core/Src/lora_arbitration.c \
 Core/Src/lora_discovery.c \
 Core/Src/setting.c \
 Core/Src/v2proto.c \
+Core/Src/v2air.c \
 Core/Src/usart.c \
 Core/Src/adc.c
 endif

@@ -12,7 +12,8 @@ typedef enum {
     EVENT_LORA_TX_GPS,
     EVENT_LORA_RX,
     EVENT_LORA_TX_DONE,
-    EVENT_USB_COMMAND
+    EVENT_USB_COMMAND,
+    EVENT_LORA_TX_AIR   // v2 binary air frame (Phase 3.1); data = V2AirTx_t*
 } EventType_t;
 
 typedef struct {

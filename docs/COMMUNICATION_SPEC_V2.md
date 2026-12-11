@@ -547,7 +547,7 @@ Air test vector (frame = `[src u32][dst u32][type u8][len u8][payload]`, no air 
 
 ```
 GS 1a2b3c4d pairs tracker a1b2c3d4 → 434500000/SF9/BW62.5 (0x03):
-  4D 3C 2B 1A | D4 C3 B2 A1 | 03 | 06 | A0 F1 E5 19 09 03   = 15 bytes
+  4D 3C 2B 1A | D4 C3 B2 A1 | 03 | 06 | A0 F1 E5 19 09 03   = 16 bytes
 Tracker ACKs:
   D4 C3 B2 A1 | 4D 3C 2B 1A | 04 | 00                        = 10 bytes
 Tracker telemetry (compact, src only):

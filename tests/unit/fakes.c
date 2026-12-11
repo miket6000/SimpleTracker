@@ -239,6 +239,7 @@ uint32_t tud_cdc_write(char const *buffer, uint32_t bufsize) {
 }
 
 void tud_cdc_write_flush(void) {}
+void tud_task(void) {}
 
 void test_cdc_reset(bool connected) {
   fake_cdc_connected = connected;
