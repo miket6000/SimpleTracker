@@ -98,22 +98,6 @@ char *itoa(int value, char *result, int base) {
   return result;
 }
 
-void print(char *str) {
-  if (!str) return;
-  size_t len = strlen(str);
-  if (fake_print_len + len >= sizeof(fake_print_buffer)) len = sizeof(fake_print_buffer) - fake_print_len - 1;
-  memcpy(fake_print_buffer + fake_print_len, str, len);
-  fake_print_len += len;
-  fake_print_buffer[fake_print_len] = '\0';
-}
-void print_byte(uint8_t byte) { char b[4]; itoa(byte, b, 10); print(b); }
-void print_bytes(uint8_t *bytes, uint8_t len) {
-  for (uint8_t i = 0; i < len; i++) print_byte(bytes[i]);
-}
-void USB_Connect(void) { }
-void USB_Disconnect(void) { }
-usb_state_t *USB_getStatePointer(void) { static usb_state_t usb; return &usb; }
-
 void led(LedHandle *hled, LedState state) { (void)hled; (void)state; }
 void led_init(LedHandle *hled, GPIO_TypeDef *port, uint16_t pin) { (void)hled; (void)port; (void)pin; }
 void led_reset_sequence(LedHandle *hled) { (void)hled; }
@@ -214,8 +198,7 @@ Flash_Result flash_erase(void) {
 }
 
 /* Test control helpers exported to Python via ctypes. */
-void test_set_tick(uint32_t tick) { fake_tick = tick; }
-void test_set_uid(uint32_t w0, uint32_t w1, uint32_t w2) {
+void test_set_tick(uint32_t tick) { fake_tick = tick; }void test_set_uid(uint32_t w0, uint32_t w1, uint32_t w2) {
   fake_uid[0] = w0; fake_uid[1] = w1; fake_uid[2] = w2;
 }
 void test_reset_hal(void) {
@@ -261,3 +244,47 @@ int test_reboot_count(void) { return fake_reboot_count; }
 int test_dfu_calls(void) { return fake_dfu_calls; }
 uint32_t test_flash_last_write_address(void) { return fake_flash_last_write_address; }
 int test_flash_writes(void) { return fake_flash_writes; }
+
+/* ---- Fake CDC TX fifo (drives the real print() logic in usb.c) ---- */
+
+#define FAKE_CDC_TX_CAPACITY 64
+static char fake_cdc_tx[FAKE_CDC_TX_CAPACITY];
+static uint16_t fake_cdc_tx_len;
+static bool fake_cdc_connected = true;  // tests expect print() capture by default
+
+bool tud_cdc_connected(void) { return fake_cdc_connected; }
+
+uint32_t tud_cdc_write(char const *buffer, uint32_t bufsize) {
+  /* Acceptance is capped by the fake fifo (models the real 64 B CDC FIFO,
+     which is what made the pre-1.2 print() truncate); everything offered is
+     also captured in order for test_print_output()/firmware.printed. */
+  uint32_t space = FAKE_CDC_TX_CAPACITY - fake_cdc_tx_len;
+  uint32_t n = (bufsize < space) ? bufsize : space;
+  memcpy(fake_cdc_tx + fake_cdc_tx_len, buffer, n);
+  fake_cdc_tx_len += (uint16_t)n;
+  if (fake_print_len + bufsize >= sizeof(fake_print_buffer)) {
+    bufsize = sizeof(fake_print_buffer) - fake_print_len - 1;
+  }
+  memcpy(fake_print_buffer + fake_print_len, buffer, bufsize);
+  fake_print_len += bufsize;
+  fake_print_buffer[fake_print_len] = '\0';
+  return n;
+}
+
+void tud_cdc_write_flush(void) {}
+
+void test_cdc_reset(bool connected) {
+  fake_cdc_connected = connected;
+  fake_cdc_tx_len = 0;
+}
+
+uint16_t test_cdc_fifo_len(void) { return fake_cdc_tx_len; }
+
+/* Host "reads" bytes off the fake fifo (USB IN poll), freeing space. */
+uint16_t test_cdc_read(char *out, uint16_t len) {
+  uint16_t n = (len < fake_cdc_tx_len) ? len : fake_cdc_tx_len;
+  memcpy(out, fake_cdc_tx, n);
+  memmove(fake_cdc_tx, fake_cdc_tx + n, fake_cdc_tx_len - n);
+  fake_cdc_tx_len -= n;
+  return n;
+}

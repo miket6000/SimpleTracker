@@ -106,6 +106,12 @@ class Firmware:
         lib.test_flash_last_write_address.restype = ctypes.c_uint32
         lib.test_flash_writes.argtypes = []
         lib.test_flash_writes.restype = ctypes.c_int
+        lib.test_cdc_reset.argtypes = [ctypes.c_bool]
+        lib.test_cdc_reset.restype = None
+        lib.test_cdc_fifo_len.argtypes = []
+        lib.test_cdc_fifo_len.restype = ctypes.c_uint16
+        lib.test_cdc_read.argtypes = [ctypes.c_char_p, ctypes.c_uint16]
+        lib.test_cdc_read.restype = ctypes.c_uint16
 
         for name in (
             "unit_test_reset_task",
@@ -212,6 +218,8 @@ class Firmware:
         self.lib.unit_test_reset_gps()
         self.lib.unit_test_reset_filesystem()
         self.lib.test_flash_reset()
+        self.lib.test_print_clear()
+        self.lib.test_cdc_reset(True)
         self._callbacks.clear()
 
     def tick(self, ms: int) -> None:

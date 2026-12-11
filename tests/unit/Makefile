@@ -26,7 +26,8 @@ SOURCES := \
 	$(FIRMWARE)/Core/Src/setting.c \
 	$(FIRMWARE)/Core/Src/task.c \
 	$(FIRMWARE)/Core/Src/task_lora_rx.c \
-	$(FIRMWARE)/Core/Src/uid.c
+	$(FIRMWARE)/Core/Src/uid.c \
+	$(FIRMWARE)/Core/Src/usb.c
 
 OBJECTS := $(patsubst %.c,$(BUILD_DIR)/%.o,$(notdir $(SOURCES)))
 VPATH := $(sort $(dir $(SOURCES)))

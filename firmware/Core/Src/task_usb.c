@@ -6,6 +6,7 @@
 void task_usb(AppContext_t *context)
 {
     tud_task();
+    print_flush();  // drain any print() bytes the CDC FIFO could not take
 
     if (tud_cdc_connected())
     {
