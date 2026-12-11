@@ -36,7 +36,6 @@
 #include "tasks.h"
 #include "linktest.h"
 #include "setting.h"
-#include "filesystem.h"
 #include "command.h"
 #include "commands.h"
 #include "gps.h"
@@ -89,15 +88,6 @@ AppContext_t appContext = {
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
-void load_settings() {
-  uint8_t i = 0;
-  Setting **settingList = get_settings();
-  while (settingList[i] != NULL) {
-    fs_read_config(settingList[i]->label, &settingList[i]->value);
-    i++;
-  }
-}
 
 void lora_init(LoRa_t *hlora) {
 #ifdef APP_LINKTEST
@@ -186,9 +176,8 @@ int main(void) {
 
 #ifndef APP_LINKTEST
   //led(&status_led, LED_ON);
-  /* Initialize flash filesystem and load settings */
-  fs_init();
-  load_settings();
+  /* Phase 1.3: the flash filesystem is deleted - settings are volatile
+     and fall back to the compiled defaults table (setting.c). */
   led_init(&status_led, LED_GPIO_Port, LED_Pin);
   led_add_sequence(&status_led, idle_sequence);
 #endif

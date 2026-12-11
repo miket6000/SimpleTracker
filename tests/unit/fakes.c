@@ -12,7 +12,6 @@
 #include "tim.h"
 #include "usart.h"
 #include "usb.h"
-#include "flash.h"
 
 UART_HandleTypeDef huart2;
 SPI_HandleTypeDef hspi1;
@@ -35,10 +34,6 @@ static uint8_t fake_tx_bw = 0;
 static int fake_config_calls = 0;
 static int fake_rx_calls = 0;
 static int fake_led_sequence_calls = 0;
-
-static uint16_t fake_flash[1024];
-static uint32_t fake_flash_last_write_address = 0;
-static int fake_flash_writes = 0;
 
 uint32_t HAL_GetTick(void) { return fake_tick; }
 uint32_t HAL_GetUIDw0(void) { return fake_uid[0]; }
@@ -174,31 +169,9 @@ uint32_t test_get_lora_events(LoRa_t *lora) {
   return lora ? (uint32_t)lora->events : 0;
 }
 
-/* In-memory half-word flash, addressed as byte offsets like the real driver. */Flash_Result flash_read(uint32_t address, uint16_t *data, uint8_t len) {
-  uint32_t index = address / 2;
-  for (uint8_t i = 0; i < len; i++) {
-    if (index + i >= sizeof(fake_flash) / sizeof(fake_flash[0])) return Flash_Err;
-    data[i] = fake_flash[index + i];
-  }
-  return Flash_Ok;
-}
-Flash_Result flash_write(uint32_t address, uint16_t *data, uint8_t len) {
-  uint32_t index = address / 2;
-  fake_flash_last_write_address = address;
-  for (uint8_t i = 0; i < len; i++) {
-    if (index + i >= sizeof(fake_flash) / sizeof(fake_flash[0])) return Flash_Err;
-    fake_flash[index + i] = data[i];
-    fake_flash_writes++;
-  }
-  return Flash_Ok;
-}
-Flash_Result flash_erase(void) {
-  for (size_t i = 0; i < sizeof(fake_flash) / sizeof(fake_flash[0]); i++) fake_flash[i] = 0xFFFF;
-  return Flash_Ok;
-}
-
 /* Test control helpers exported to Python via ctypes. */
-void test_set_tick(uint32_t tick) { fake_tick = tick; }void test_set_uid(uint32_t w0, uint32_t w1, uint32_t w2) {
+void test_set_tick(uint32_t tick) { fake_tick = tick; }
+void test_set_uid(uint32_t w0, uint32_t w1, uint32_t w2) {
   fake_uid[0] = w0; fake_uid[1] = w1; fake_uid[2] = w2;
 }
 void test_reset_hal(void) {
@@ -219,10 +192,7 @@ void test_reset_hal(void) {
   fake_rx_rssi = -60;
   fake_lora.events = (LoRaEvent_t)0;
   fake_led_sequence_calls = 0;
-  fake_flash_last_write_address = 0;
-  fake_flash_writes = 0;
 }
-void test_flash_reset(void) { flash_erase(); fake_flash_writes = 0; }
 void test_set_rx_packet(const uint8_t *data, uint8_t len, int8_t rssi) {
   if (len > sizeof(fake_rx_packet)) len = sizeof(fake_rx_packet);
   memcpy(fake_rx_packet, data, len);
@@ -242,8 +212,6 @@ int test_rx_calls(void) { return fake_rx_calls; }
 int test_led_sequence_calls(void) { return fake_led_sequence_calls; }
 int test_reboot_count(void) { return fake_reboot_count; }
 int test_dfu_calls(void) { return fake_dfu_calls; }
-uint32_t test_flash_last_write_address(void) { return fake_flash_last_write_address; }
-int test_flash_writes(void) { return fake_flash_writes; }
 
 /* ---- Fake CDC TX fifo (drives the real print() logic in usb.c) ---- */
 

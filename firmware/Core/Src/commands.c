@@ -5,7 +5,6 @@
 #include "dfu.h"
 #include "app_context.h"
 #include "setting.h"
-#include "filesystem.h"
 #include "event.h"
 #include "lora_discovery.h"
 #include "lora.h"
@@ -179,14 +178,11 @@ void set_config(void *parameter) {
   char *label = cmd_get_param();
   Setting *s = setting(label[0]);
   if (s != NULL) {
+    // Phase 1.3: the flash filesystem is deleted - settings are volatile
+    // (runtime-only). They fall back to the compiled defaults on boot.
     uint32_t value = atoi(cmd_get_param());
     s->value = value;
-    if (fs_save_config(label[0], &value) == FS_OK) {
-      print("OK");
-    } else { // flash is full, so erase and try again...
-      erase_flash(NULL); // this prints "OK", so we don't need to
-      fs_save_config(label[0], &value);
-    }
+    print("OK");
   } else {
     print("ERR"); // invalid label
   }
@@ -203,27 +199,10 @@ void get_config(void *parameter) {
   }
 }
 
-void erase_flash(void *parameter) {
-  // delete everything
-  if (fs_erase() != FS_OK) {
-    print("ERR");
-    return;
-  }
-
-  // restore current config so it can be loaded on power up
-  uint8_t i = 0;
-  Setting **settingList = get_settings();
-  while (settingList[i] != NULL) {
-    fs_save_config(settingList[i]->label, &settingList[i]->value);
-    i++;
-  }
-  print("OK");
-}
-
 void factory_reset(void *parameter) {
-  // set the default config, then call erase flash and reboot so settings take effect. 
-  setting_reset(); 
-  erase_flash(NULL);
+  // Phase 1.3: no flash filesystem - reset settings to compiled defaults and
+  // reboot (nothing persisted, so nothing to erase).
+  setting_reset();
   reboot(NULL);
 }
 

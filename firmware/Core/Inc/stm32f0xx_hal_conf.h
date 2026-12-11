@@ -62,6 +62,8 @@
 #define HAL_CORTEX_MODULE_ENABLED
 #define HAL_DMA_MODULE_ENABLED
 #define HAL_FLASH_MODULE_ENABLED
+/* Kept ON after Phase 1.3 (v1 flash filesystem deleted): dfu.c still uses
+   HAL_FLASH to erase page 0 before the ROM-DFU jump. */
 #define HAL_GPIO_MODULE_ENABLED
 #define HAL_EXTI_MODULE_ENABLED
 #define HAL_PWR_MODULE_ENABLED

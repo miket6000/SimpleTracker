@@ -184,7 +184,10 @@ Gate: flash ≤ 30 900, RAM static+stack ≤ 3 900 (+192 TX buffer).
 * Delete `filesystem.c/.h`, `flash.c/.h`, `fs_read_config`/`fs_write_config`
   prototypes; `main.c` drop-in of the commented `fs_init`/`load_settings`
   blocks (lines 171–173, `load_settings()` at 93–100); `setting.c` falls back
-  to the compiled defaults table (which already carries `DEFAULT_BW = 62.5k`).
+  to the compiled defaults table (note: the compiled default is
+  `DEFAULT_BW = LORA_BW_125`, i.e. `b=4`, since commit `22588f1` — this
+  plan's earlier "DEFAULT_BW = 62.5k" remark was wrong; verified live during
+  the Phase 0.2 re-capture).
 * `stm32f0xx_hal_conf.h`: drop `HAL_FLASH_MODULE_ENABLED` only if v2 needs
   nothing else on flash (kept off until something re-enables it).
 * **Decision recorded here:** v2.0 ships without persistence; `SETTINGS_SAVE`/

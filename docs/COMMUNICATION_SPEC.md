@@ -245,7 +245,12 @@ RX: OK
 
 ### 2.9 `SET` / `GET` — Configuration Settings
 
-Read and write persistent device settings.
+Read and write device settings.
+
+**Persistence note (Phase 1.3, flash filesystem deleted):** settings are
+**volatile** in the firmware as shipped from commit `Phase 1.3` onwards —
+they last until the next reboot and then fall back to the compiled defaults
+(`setting.h`). A future build may re-add a minimal persistence writer.
 
 **SET:**
 
@@ -269,7 +274,7 @@ Read and write persistent device settings.
 |-------|-----------------|-------------------|----------------------------------|
 | `f`   | Frequency       | `434000000`       | Hz                               |
 | `s`   | Spreading Factor| `9` (LORA_SF9)    | See §4                           |
-| `b`   | Bandwidth       | `3` (LORA_BW_62) | See §4                           |
+| `b`   | Bandwidth       | `4` (LORA_BW_125)| See §4                           |
 | `c`   | Coding Rate     | `1` (CR 4/5)      | See §4                           |
 | `d`   | TX Power        | `22` (22 dBm)     | See §4                           |
 | `o`   | Over-current    | `150`             | mA                               |

@@ -18,7 +18,6 @@ SOURCES := \
 	$(FIRMWARE)/Core/Src/event_gps.c \
 	$(FIRMWARE)/Core/Src/event_lora_rx.c \
 	$(FIRMWARE)/Core/Src/event_lora_tx.c \
-	$(FIRMWARE)/Core/Src/filesystem.c \
 	$(FIRMWARE)/Core/Src/gps.c \
 	$(FIRMWARE)/Core/Src/led_sequences.c \
 	$(FIRMWARE)/Core/Src/lora_arbitration.c \

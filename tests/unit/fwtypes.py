@@ -68,7 +68,6 @@ class Firmware:
         lib.test_set_tick.argtypes = [ctypes.c_uint32]
         lib.test_set_uid.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32]
         lib.test_reset_hal.argtypes = []
-        lib.test_flash_reset.argtypes = []
         lib.test_print_clear.argtypes = []
         lib.test_print_output.argtypes = []
         lib.test_print_output.restype = ctypes.c_char_p
@@ -102,10 +101,6 @@ class Firmware:
         lib.test_reboot_count.restype = ctypes.c_int
         lib.test_dfu_calls.argtypes = []
         lib.test_dfu_calls.restype = ctypes.c_int
-        lib.test_flash_last_write_address.argtypes = []
-        lib.test_flash_last_write_address.restype = ctypes.c_uint32
-        lib.test_flash_writes.argtypes = []
-        lib.test_flash_writes.restype = ctypes.c_int
         lib.test_cdc_reset.argtypes = [ctypes.c_bool]
         lib.test_cdc_reset.restype = None
         lib.test_cdc_fifo_len.argtypes = []
@@ -120,7 +115,6 @@ class Firmware:
             "unit_test_reset_discovery",
             "unit_test_reset_arbitration",
             "unit_test_reset_gps",
-            "unit_test_reset_filesystem",
         ):
             getattr(lib, name).argtypes = []
             getattr(lib, name).restype = None
@@ -156,14 +150,6 @@ class Firmware:
         lib.setting.restype = ctypes.POINTER(Setting)
         lib.setting_reset.argtypes = []
         lib.setting_reset.restype = None
-        lib.fs_init.argtypes = []
-        lib.fs_init.restype = ctypes.c_int
-        lib.fs_save_config.argtypes = [ctypes.c_char, ctypes.c_void_p]
-        lib.fs_save_config.restype = ctypes.c_int
-        lib.fs_read_config.argtypes = [ctypes.c_char, ctypes.POINTER(ctypes.c_uint32)]
-        lib.fs_read_config.restype = ctypes.c_int
-        lib.fs_erase.argtypes = []
-        lib.fs_erase.restype = ctypes.c_int
 
         lib.lora_seed_prng.argtypes = [ctypes.c_uint32]
         lib.lora_calculate_random_delay.argtypes = []
@@ -216,8 +202,6 @@ class Firmware:
         self.lib.unit_test_reset_discovery()
         self.lib.unit_test_reset_arbitration()
         self.lib.unit_test_reset_gps()
-        self.lib.unit_test_reset_filesystem()
-        self.lib.test_flash_reset()
         self.lib.test_print_clear()
         self.lib.test_cdc_reset(True)
         self._callbacks.clear()

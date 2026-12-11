@@ -78,7 +78,6 @@ def test_command_table_capacity(firmware: Firmware) -> None:
 
 def test_set_and_get_config_round_trip(firmware: Firmware) -> None:
     _register_parser(firmware)
-    firmware.lib.fs_init()
     firmware.add_command(
         b"SET", ctypes.cast(firmware.lib.set_config, ctypes.c_void_p)
     )
