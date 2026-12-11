@@ -18,10 +18,12 @@ V2AirTx_t *air_tx_immediate(void) { return &airTxImmediate; }
 
 void processLoRaTxAir(AppContext_t *context, V2AirTx_t *pkt) {
   if (v2_debug_enabled()) {
-    char dbg[24];
+    char dbg[32];
     const char p[] = "TX start ";
     memcpy(dbg, p, sizeof(p) - 1);
     itoa(pkt->len, dbg + sizeof(p) - 1, 10);
+    strcat(dbg + strlen(dbg), " mode=");
+    itoa(context->lora->currentMode, dbg + strlen(dbg), 10);
     strcat(dbg + strlen(dbg), "\n");
     v2_send_dbg(dbg);
   }

@@ -294,6 +294,17 @@ void LoRa_WriteRegisterDbg(LoRa_t *l, uint16_t address, uint8_t data)
 
 void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t len)
 {
+    // STANDBY FIRST: SetPacketParams/WriteBuffer are only accepted in
+    // STBY (SX1262 datasheet). Issuing them while the radio is in RX -
+    // its normal idle state! - silently drops or corrupts the transmit
+    // (the code below used to STANDBY only *after* SetPacketParams,
+    // matching this bug; bench 2026-12-12: intermittent lost TXs from
+    // post-RX contexts, e.g. the phase-3.3 NAK path).
+    uint8_t sb_cmd[] = { CMD_SET_STANDBY, 0x00 };
+    uint8_t sb_rx[2];
+    SpiCmd(l, sb_cmd, sb_rx, sizeof(sb_cmd));
+    l->currentMode = LORA_MODE_STDBY;
+
     uint8_t pkt[7] = {
         CMD_SET_PACKET_PARAMS,
         (l->preambleLength >> 8) & 0xFF,
@@ -306,15 +317,6 @@ void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t len)
 
     uint8_t rx_pkt[7];
     SpiCmd(l, pkt, rx_pkt, sizeof(pkt));
-    
-    // SX1262 requires STANDBY before SetPacketParams/WriteBuffer. When this
-    // is called from post-RX contexts (ACK builds, NAK paths, delayed
-    // discovery replies) the radio is in FS/RX and those SPI commands are
-    // rejected (cmd timeout), silently dropping the transmission.
-    uint8_t sb_cmd[] = { CMD_SET_STANDBY, 0x00 };
-    uint8_t sb_rx[2];
-    SpiCmd(l, sb_cmd, sb_rx, sizeof(sb_cmd));
-    l->currentMode = LORA_MODE_STDBY;
 
     uint8_t buf[1 + 1 + 255];
     buf[0] = CMD_WRITE_BUFFER;
@@ -334,6 +336,7 @@ void LoRa_Transmit(LoRa_t *l, uint8_t *data, uint8_t len)
     SpiCmd(l, tx_cmd, rx2, sizeof(tx_cmd));
 
     l->currentMode = LORA_MODE_TX;
+    l->txStartedMs = HAL_GetTick();
 }
 
 void LoRa_Receive(LoRa_t *l, uint32_t timeout_ms)
@@ -437,6 +440,7 @@ void LoRa_IrqHandler(LoRa_t *l)
     if (irq & IRQ_TX_DONE)
     {
         l->currentMode = LORA_MODE_STDBY;
+        l->txStartedMs = 0;   // TX watchdog: TX completed
         l->events |= LORA_EVENT_TX_DONE;
         buf = "TX";
     }

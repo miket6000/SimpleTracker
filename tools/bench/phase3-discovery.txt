@@ -58,3 +58,450 @@ PASS  RADIO_READ on the paired channel
 PASS  A responsive after B power loss
 PASS  DISCOVER still works after B power cycle (no wedge)
 phase3.2 bench: 5/5 checks passed; DISCOVER success 5/5
+FAIL  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3300..4200 mV)
+PASS  DEBUG_MODE 1
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+FAIL  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 2/7 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    EVT_VOLTAGE mv=4588
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3300..4200 mV)
+PASS  DEBUG_MODE 1
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 5/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 5/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 10 10 df')]
+    EVT_VOLTAGE mv=4332
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+FAIL  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, '')]
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+FAIL  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 3/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 10 10 df')]
+    EVT_VOLTAGE mv=4332
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 11 10 e0')]
+    EVT_VOLTAGE mv=4588
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 10 10 df')]
+    EVT_VOLTAGE mv=4332
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 10 10 df')]
+    EVT_VOLTAGE mv=4332
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 13 10 df')]
+    EVT_VOLTAGE mv=5100
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 5/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 11 10 df')]
+    EVT_VOLTAGE mv=4588
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 11 10 e0')]
+    EVT_VOLTAGE mv=4588
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 13 10 df')]
+    EVT_VOLTAGE mv=5100
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 5/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, '')]
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 5/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 10 10 e0')]
+    EVT_VOLTAGE mv=4332
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 11 10 df')]
+    EVT_VOLTAGE mv=4588
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 11 10 e0')]
+    EVT_VOLTAGE mv=4588
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 10 10 e0')]
+    EVT_VOLTAGE mv=4332
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 11 10 e0')]
+    EVT_VOLTAGE mv=4588
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 10 10 df')]
+    EVT_VOLTAGE mv=4332
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] VOLTAGE_REQ frames: [(2, ''), (4, '05 e8 b7 ce ec 11 10 df')]
+    EVT_VOLTAGE mv=4588
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    EVT_VOLTAGE mv=4332
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    [diag] SEND_AIR frames: [(2, ''), (5, 'TX start 10 mode=3')]
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 6/8 checks passed
+PASS  unit B is up and answers HELLO
+FAIL  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    EVT_VOLTAGE mv=0
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: []
+FAIL  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 3/8 checks passed
+PASS  unit B is up and answers HELLO
+PASS  unit B is up and answers HELLO
+    B's radio did not answer DISCOVER (attempt 1) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 2) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 3) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 4) - power-cycling B
+    B's radio never answered DISCOVER - giving up
+FAIL  B's radio answers DISCOVER
+FAIL  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    EVT_VOLTAGE mv=0
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: []
+FAIL  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 4/9 checks passed
+PASS  unit B is up and answers HELLO
+    B's radio did not answer DISCOVER (attempt 1) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 2) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 3) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 4) - power-cycling B
+    B's radio never answered DISCOVER - giving up
+FAIL  B's radio answers DISCOVER
+FAIL  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    EVT_VOLTAGE mv=0
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+FAIL  unknown air type 9 -> NAK from B observed (DBG)
+FAIL  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: []
+FAIL  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 3/9 checks passed
+PASS  unit B is up and answers HELLO
+PASS  unit B is up and answers HELLO
+PASS  unit B is up and answers HELLO
+    B's radio did not answer DISCOVER (attempt 1) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 2) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 3) - power-cycling B
+    B's radio did not answer DISCOVER (attempt 4) - power-cycling B
+    B's radio never answered DISCOVER - giving up
+FAIL  B's radio answers DISCOVER
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    EVT_VOLTAGE mv=4588
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: []
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 8/9 checks passed
+PASS  unit B is up and answers HELLO
+    B's radio answers DISCOVER (attempt 1)
+PASS  B's radio answers DISCOVER
+    [diag] B post-discover: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] B post-pair: dbg=['RX len=16 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+    EVT_VOLTAGE mv=61420
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+    [diag] B post-voltage: dbg=['RX len=10 rssi=-33', 'TX start 12 mode=3', 'TX done'] evt=[]
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+    [diag] B post-nak1: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: ['TX done']
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 8/9 checks passed
+PASS  unit B is up and answers HELLO
+    B's radio answers DISCOVER (attempt 1)
+PASS  B's radio answers DISCOVER
+    [diag] B post-discover: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] B post-pair: dbg=['RX len=16 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+    EVT_VOLTAGE mv=63468
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+    [diag] B post-voltage: dbg=['RX len=10 rssi=-33', 'TX start 12 mode=3', 'TX done'] evt=[]
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+    [diag] B post-nak1: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: ['TX done']
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 8/9 checks passed
+PASS  unit B is up and answers HELLO
+    B's radio answers DISCOVER (attempt 1)
+PASS  B's radio answers DISCOVER
+    [diag] B post-discover: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] B post-pair: dbg=['RX len=16 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+    EVT_VOLTAGE mv=63980
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+    [diag] B post-voltage: dbg=['RX len=10 rssi=-33', 'TX start 12 mode=3', 'TX done'] evt=[]
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+    [diag] B post-nak1: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: ['TX done']
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 8/9 checks passed
+PASS  unit B is up and answers HELLO
+    B's radio answers DISCOVER (attempt 1)
+PASS  B's radio answers DISCOVER
+    [diag] B post-discover: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] B post-pair: dbg=['RX len=16 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+    EVT_VOLTAGE mv=59884
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+    [diag] B post-voltage: dbg=['RX len=10 rssi=-33', 'TX start 12 mode=3', 'TX done'] evt=[]
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+    [diag] B post-nak1: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: []
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 8/9 checks passed
+PASS  unit B is up and answers HELLO
+    B's radio answers DISCOVER (attempt 1)
+PASS  B's radio answers DISCOVER
+    [diag] B post-discover: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] B post-pair: dbg=['RX len=16 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+    [diag] VOLTAGE_REQ raw frames: [(2, ''), (4, '05 e8 b7 ce ec da 0f df')]
+    EVT_VOLTAGE mv=56044
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+    [diag] B post-voltage: dbg=['RX len=10 rssi=-33', 'TX start 12 mode=3', 'TX done'] evt=[]
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+    [diag] B post-nak1: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: ['TX done']
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 8/9 checks passed
+PASS  unit B is up and answers HELLO
+    B's radio answers DISCOVER (attempt 1)
+PASS  B's radio answers DISCOVER
+    [diag] B post-discover: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] B post-pair: dbg=['RX len=16 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+    [diag] VOLTAGE_REQ raw frames: [(2, ''), (4, '05 e8 b7 ce ec d7 0f df')]
+    EVT_VOLTAGE mv=55276
+FAIL  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+    [diag] B post-voltage: dbg=['RX len=10 rssi=-33', 'TX start 12 mode=3', 'TX done'] evt=[]
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+    [diag] B post-nak1: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: ['TX done']
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 8/9 checks passed
+PASS  unit B is up and answers HELLO
+    B's radio answers DISCOVER (attempt 1)
+PASS  B's radio answers DISCOVER
+    [diag] B post-discover: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] B post-pair: dbg=['RX len=16 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+    [diag] VOLTAGE_REQ raw frames: [(2, ''), (4, '05 e8 b7 ce ec d2 0f df')]
+    EVT_VOLTAGE mv=4050
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+    [diag] B post-voltage: dbg=['RX len=10 rssi=-33', 'TX start 12 mode=3', 'TX done'] evt=[]
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+    [diag] B post-nak1: dbg=['RX len=10 rssi=-33', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: ['TX done']
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 9/9 checks passed

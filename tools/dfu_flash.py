@@ -225,6 +225,11 @@ def cdc_is_live(port) -> bool:
             ser.reset_input_buffer()
             ser.write(b"UID\n")
             ser.flush()
+            if ser.read(64).strip():
+                return True
+            ser.reset_input_buffer()
+            ser.write(b"VER\n")   # linktest bench build
+            ser.flush()
             return bool(ser.read(64).strip())
     except Exception:
         return False
@@ -233,22 +238,34 @@ def cdc_is_live(port) -> bool:
 def enter_dfu(port_path: str, device_path: str) -> str:
     """Put a unit into ROM DFU.
 
-    V2 images need the binary DFU_BOOT frame; pre-2.0 images answer the v1
-    ASCII ``DFU`` command. Both are tried - the df11 enumeration at this
-    unit's USB location is the real check, so a silent non-v2 device (Phase
-    2.0 build without the opcode) simply falls through to the fallback.
+    V2 images answer the binary DFU_BOOT frame; pre-2.0 images (linktest
+    bench build, v1) answer the ASCII ``DFU`` command. The build kind is
+    probed first: sending the binary frame to an ASCII parser leaves
+    garbage tokens that then swallow the DFU command.
     """
     try:
         with serial.Serial(port_path, timeout=2.0) as ser:
             ser.reset_input_buffer()
-            ser.write(v2_dfu_boot_frame())
+            ser.write(v2_hello_frame())
             ser.flush()
-            time.sleep(0.5)
-            # Not yet in DFU? Try the v1 ASCII escape hatch.
-            if wait_for_dfu(device_path, 0.5) is None:
+            time.sleep(0.4)
+            is_v2 = bool(ser.read(64).strip())
+
+            if is_v2:
+                ser.reset_input_buffer()
+                ser.write(v2_dfu_boot_frame())
+                ser.flush()
+                return ser.read(16).decode("ascii", errors="replace").strip()
+
+            # ASCII build (linktest bench build / v1 image)
+            for _ in range(3):
+                ser.reset_input_buffer()
                 ser.write(b"DFU\n")
                 ser.flush()
-            return ser.read(16).decode("ascii", errors="replace").strip()
+                time.sleep(0.5)
+                if wait_for_dfu(device_path, 0.5) is not None:
+                    return ""
+            return ""
     except Exception as exc:
         log(f"  serial read failed after DFU ({type(exc).__name__}) — expected")
         return ""

@@ -19,6 +19,12 @@ typedef struct {
     int8_t  snr;
 } LoRaRxInfo_t;
 
+// The SX1262 occasionally accepts SET_TX but never raises TX_DONE
+// (bench 2026-12-12: intermittent, ~1 in N from-RX transmits). The spec's
+// TX complete budget is 1500 ms (§7.7): past that the radio state machine
+// is recovered to RX (task_lora TX watchdog) instead of wedging the link.
+#define LORA_TX_BUDGET_MS 1500
+
 typedef enum {
     LORA_EVENT_NONE       = 0,
     LORA_EVENT_TX_DONE    = 1 << 0,
@@ -163,6 +169,7 @@ typedef struct
     LoRaEvent_t events;
     volatile uint8_t irqPending;
 
+    uint32_t txStartedMs;   // TX watchdog (task_lora): 0 = no TX in flight
 } LoRa_t;
 
 /* ================= API ================= */

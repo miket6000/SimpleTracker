@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include "lora.h"
+#include "v2proto.h"
 #include "config.h"
 #include "app_context.h"
 #include "event.h"
@@ -24,6 +25,18 @@ void task_lora(AppContext_t *context, void *param) {
   // paired RX_DONE bit so the garbage payload is never processed.
   if (LoRa_TakeEvent(context->lora, LORA_EVENT_CRC_ERROR)) {
     LoRa_TakeEvent(context->lora, LORA_EVENT_RX_DONE);
+    LoRa_Receive(context->lora, LORA_RX_TIMEOUT_MS);
+  }
+
+  // TX watchdog (Phase 3.3): the SX1262 intermittently accepts SET_TX
+  // without ever raising TX_DONE. Past the spec's TX complete budget the
+  // state machine is recovered to RX instead of wedging the link.
+  else if (context->lora->txStartedMs != 0
+      && (HAL_GetTick() - context->lora->txStartedMs) >= LORA_TX_BUDGET_MS) {
+    context->lora->txStartedMs = 0;
+    if (v2_debug_enabled()) {
+      v2_send_dbg("TX stuck - recovered\n");
+    }
     LoRa_Receive(context->lora, LORA_RX_TIMEOUT_MS);
   }
 
