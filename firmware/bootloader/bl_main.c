@@ -1,6 +1,6 @@
 // bl_main.c — bench bootloader for the STM32F042G6 tracker (bench-comms, plan Phase 1).
 //
-// Layout:  BL @ 0x08000000 (6 KB) | app @ 0x08001800 (25 KB) | info page 0x08007C00
+// Layout:  BL @ 0x08000000 (10 KB) | app @ 0x08002800 (21 KB) | info page 0x08007C00
 // Entry:   app command "REBOOT BL" leaves BL_BOOTFLAG_MAGIC at top of SRAM
 //          (survives software reset); this bootloader picks it up at boot and
 //          waits in update mode. No BOOT0 pin, no power cycle needed.

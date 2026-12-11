@@ -62,7 +62,13 @@ _Min_Stack_Size = 0x400; /* required amount of stack, was 0x400 */
 MEMORY
 {
 RAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 6K
-FLASH (rx)      : ORIGIN = 0x8000000, LENGTH = 31K
+/* Full 32 K: the v1 image boots from 0x08000000 via ROM DFU with no
+   bench bootloader installed, so nothing uses the last page. The
+   info-page reservation (0x08007C00) only applies to the bench-BL
+   layout, which links with STM32F042G6Ux_FLASH_APP.ld (21 K ending at
+   the info page). Installing the BL later replaces this image
+   wholesale, so a full-size v1 image is never a conflict. */
+FLASH (rx)      : ORIGIN = 0x8000000, LENGTH = 32K
 }
 
 /* Define output sections */

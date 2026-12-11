@@ -1,8 +1,8 @@
 // boot_common.h — shared defines between the bench bootloader and the app.
 //
 // Flash layout (STM32F042G6, 32 KB, 1 KB pages):
-//   0x08000000..0x080017FF  bootloader   (<= 6 KB)
-//   0x08001800..0x08007BFF  application  (25 KB)
+//   0x08000000..0x080027FF  bootloader   (10 KB)
+//   0x08002800..0x08007BFF  application  (21 KB)
 //   0x08007C00              info page    (build state written by bootloader)
 //
 // Update-mode entry: the app writes BL_BOOTFLAG_MAGIC to BL_BOOTFLAG_ADDR
@@ -13,7 +13,7 @@
 //
 // Info page layout (little-endian):
 //   +0  u32  magic 0x4946424C ("LBFI")
-//   +4  u32  app base (0x08001800)
+//   +4  u32  app base (0x08002800)
 //   +8  u32  image length in bytes
 //   +12 u16  image CRC16-CCITT-FALSE (matches V2 spec CRC)
 //   +14 u16  reserved 0xFFFF
