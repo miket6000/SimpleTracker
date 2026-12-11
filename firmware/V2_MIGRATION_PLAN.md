@@ -466,6 +466,9 @@ every bench verification. Highlights and hardware-found fixes:
 * **3.4** envelope rule is first-class in `LoRa_ApplyConfig` (radio
   untouched, returns false); USB-plane callers keep their pre-validation
   (RSP_ERR BAD_ARG). Spec Appendix D added (regime table + floor cells).
+  Floor cells verified: SF10/BW62.5 and SF11/BW125, 200 frames per cell
+  per direction — **800/800 received, zero loss, zero corruption**
+  (`tools/bench/phase34_floor_cells.py`).
   OPEN ITEM handed to Phase 5: B's immediate replies (NAK/ACK class)
   show an intermittent radio loss (~20–40 % in some runs; both sides'
   DBG confirm both transmit; quantified runs: 7/12, 8/10) — the Phase-5
