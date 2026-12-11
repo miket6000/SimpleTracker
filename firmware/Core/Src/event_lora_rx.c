@@ -6,7 +6,6 @@
 #include <stdlib.h>
 #include "lora.h"
 #include "config.h"
-#include "gps.h"
 
 #define BROADCAST_ADDRESS "ffffffff"
 
@@ -103,8 +102,7 @@ void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
                 context->pendingFreq = 0;
                 LoRa_Receive(context->lora, LORA_RX_TIMEOUT_MS);
               }
-              // Store the ACK so the PC can read it back via 'R'
-              context->lastLoraMessage = loraMessage;
+              // Phase 2.4 reports the ACK to the host as EVT_PAIR_STATUS.
             } else {
               // Tracker received a T command — parse config and ACK
 
@@ -153,11 +151,9 @@ void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
           break;
 
         case 'V': // Get voltage
-          if (discovery_is_active()) {
-            // We initiated a voltage query — store the response for readback
-            context->lastLoraMessage = loraMessage;
-          } else {
-            // We received a voltage request — reply with our voltage
+          if (!discovery_is_active()) {
+            // We received a voltage request — reply with our voltage.
+            // (The GS-side collection is wired to EVT_VOLTAGE in Phase 2.3.)
             char response[28];
             char vbuf[6];
             itoa(context->voltage, vbuf, 10);
@@ -175,37 +171,10 @@ void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
           break;
       }
     }
-  } else if (len == 9 + GPS_PACKET_SIZE) {
-    // Binary GPS packet: "<uid> <19-byte GpsPacket_t>"
-    // Save sender UID (first 8 chars)
-    char senderUid[9];
-    memcpy(senderUid, loraMessage, 8);
-    senderUid[8] = '\0';
-
-    // Decode binary packet to NMEA, rebuilding the message in the same buffer
-    // as: "<uid> <NMEA sentence> <rssi>"
-    GpsPacket_t packet;
-    memcpy(&packet, &loraMessage[9], GPS_PACKET_SIZE);
-
-    // Reconstruct: "<uid> <NMEA> <rssi>"
-    memcpy(loraMessage, senderUid, 8);
-    loraMessage[8] = ' ';
-    gps_unpack_to_nmea(&packet, &loraMessage[9], LORA_MAX_MSG_LEN - 9 - 6);
-
-    // Append RSSI
-    char rssi[5] = {0};
-    itoa(context->rssi, rssi, 10);
-    strncat(loraMessage, " ", 2);
-    strncat(loraMessage, rssi, 5);
-
-    context->lastLoraMessage = loraMessage;
   } else {
-    // Non-command, non-GPS message: append RSSI and store
-    char rssi[5] = {0};
-    itoa(context->rssi, rssi, 10);
-    strncat(loraMessage, " ", 2);
-    strncat(loraMessage, rssi, 5);
-    context->lastLoraMessage = loraMessage;
+    // Non-command message (e.g. binary GPS telemetry from a tracker).
+    // Phase 2.0: the v1 NMEA repack + lastLoraMessage store are gone; the
+    // v2 USB plane streams these as EVT_TELEMETRY in Phase 2.3/2.4.
   }
 }
 

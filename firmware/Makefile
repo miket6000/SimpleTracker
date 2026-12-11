@@ -71,19 +71,21 @@ Core/Src/lora.c \
 Core/Src/usb.c \
 Core/Src/usb_descriptors.c \
 Core/Src/uid.c \
-Core/Src/command.c \
 
 ifeq ($(APP_LINKTEST),1)
 # comms-band debug firmware: GPS/LED/settings/tasks/arbitration excluded,
 # dedicated runtime-configurable debug console (linktest.c). dfu.c provides
 # the DFU escape hatch so flashing stays hands-free while a unit runs LT.
-C_SOURCES += Core/Src/linktest.c Core/Src/task_usb.c Core/Src/dfu.c
+# linktest.c drives its own ASCII console through the v1 command parser
+# (Phase 2.0 removed the parser from the product build; the bench console
+# keeps it).
+C_SOURCES += Core/Src/linktest.c Core/Src/task_usb.c Core/Src/dfu.c \
+Core/Src/command.c
 else
 C_SOURCES += \
 Core/Src/led.c \
 Core/Src/led_sequences.c \
 Core/Src/power.c \
-Core/Src/commands.c \
 Core/Src/dfu.c \
 Core/Src/task.c \
 $(wildcard Core/Src/task_*.c) \

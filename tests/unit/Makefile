@@ -12,8 +12,6 @@ LDFLAGS := -shared
 
 SOURCES := \
 	fakes.c \
-	$(FIRMWARE)/Core/Src/command.c \
-	$(FIRMWARE)/Core/Src/commands.c \
 	$(FIRMWARE)/Core/Src/event.c \
 	$(FIRMWARE)/Core/Src/event_gps.c \
 	$(FIRMWARE)/Core/Src/event_lora_rx.c \

@@ -51,9 +51,8 @@ typedef struct __attribute__((packed)) {
 // Returns 1 on success, 0 if the sentence could not be parsed.
 uint8_t gps_pack_sentence(const char *nmeaSentence, GpsPacket_t *packet);
 
-// Unpack a binary GPS packet into a reconstructed NMEA GNGGA sentence.
-// buf must be at least NMEA_SENTENCE_SIZE bytes. Returns length written (excluding '\0').
-uint8_t gps_unpack_to_nmea(const GpsPacket_t *packet, char *buf, uint8_t bufSize);
+// (Phase 2.0: gps_unpack_to_nmea deleted - it existed only to serve the v1
+// 'R' USB response; v2 ships the 19-byte GpsPacket_t verbatim, spec §10.)
 
 void gps_init(UART_HandleTypeDef *huart);
 void gps_write(uint8_t *data, uint8_t len);

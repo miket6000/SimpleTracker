@@ -41,8 +41,6 @@ class AppContext(ctypes.Structure):
         ("gpsFix", ctypes.c_bool),
         ("led", ctypes.c_void_p),
         ("lora", ctypes.c_void_p),
-        ("lastGpsSentence", ctypes.c_void_p),
-        ("lastLoraMessage", ctypes.c_void_p),
         ("rssi", ctypes.c_int16),
         ("loraRxLen", ctypes.c_uint8),
         ("mode", ctypes.c_uint8),
@@ -111,7 +109,6 @@ class Firmware:
         for name in (
             "unit_test_reset_task",
             "unit_test_reset_event",
-            "unit_test_reset_command",
             "unit_test_reset_discovery",
             "unit_test_reset_arbitration",
             "unit_test_reset_gps",
@@ -127,20 +124,8 @@ class Firmware:
         lib.eventQueue_pop.argtypes = [ctypes.POINTER(Event)]
         lib.eventQueue_pop.restype = ctypes.c_uint8
 
-        lib.cmd_add.argtypes = [ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p]
-        lib.cmd_read_input.argtypes = [ctypes.c_char_p, ctypes.c_uint8]
-        lib.cmd_get_param.argtypes = []
-        lib.cmd_get_param.restype = ctypes.c_char_p
-        lib.cmd_set_interactive.argtypes = [ctypes.c_void_p]
-        lib.cmd_unset_interactive.argtypes = [ctypes.c_void_p]
-        lib.cmd_set_print_function.argtypes = [ctypes.c_void_p]
-        lib.cmd_get_num_commands.argtypes = []
-        lib.cmd_get_num_commands.restype = ctypes.c_int
-
         lib.gps_pack_sentence.argtypes = [ctypes.c_char_p, ctypes.POINTER(GpsPacket)]
         lib.gps_pack_sentence.restype = ctypes.c_uint8
-        lib.gps_unpack_to_nmea.argtypes = [ctypes.POINTER(GpsPacket), ctypes.c_char_p, ctypes.c_uint8]
-        lib.gps_unpack_to_nmea.restype = ctypes.c_uint8
         lib.gps_get_field.argtypes = [ctypes.c_char_p, ctypes.c_uint8]
         lib.gps_get_field.restype = ctypes.c_char_p
         lib.gps_inject_sentence.argtypes = [ctypes.c_char_p]
@@ -172,21 +157,8 @@ class Firmware:
         lib.processLoRaRx.argtypes = [ctypes.POINTER(AppContext), ctypes.c_char_p, ctypes.c_uint8]
         lib.processGPSData.argtypes = [ctypes.POINTER(AppContext), ctypes.c_char_p]
         lib.task_lora.argtypes = [ctypes.POINTER(AppContext), ctypes.c_void_p]
-        for name in (
-            "set_config",
-            "get_config",
-            "pair",
-            "channel_switch",
-            "scan",
-            "transmit",
-            "factory_reset",
-            "set_mode",
-            "dfu",
-            "ping_test",
-            "gps_inject_command",
-            "help",
-        ):
-            getattr(lib, name).argtypes = [ctypes.c_void_p]
+        # Phase 2.0: the v1 ASCII command handlers (commands.c) are gone from
+        # the product build and the host test lib; v2 handlers register here.
 
         lib.UID_Get.argtypes = []
         lib.UID_Get.restype = ctypes.c_uint32
@@ -198,7 +170,6 @@ class Firmware:
         self.lib.setting_reset()
         self.lib.unit_test_reset_task()
         self.lib.unit_test_reset_event()
-        self.lib.unit_test_reset_command()
         self.lib.unit_test_reset_discovery()
         self.lib.unit_test_reset_arbitration()
         self.lib.unit_test_reset_gps()
@@ -231,9 +202,6 @@ class Firmware:
 
     def cb_str(self, fn: Any) -> Any:
         return self.keep(ctypes.CFUNCTYPE(None, ctypes.c_char_p)(fn))
-
-    def add_command(self, name: bytes, callback: Any, param: Any = None) -> None:
-        self.lib.cmd_add(name, ctypes.cast(callback, ctypes.c_void_p), param)
 
     def pop_event(self) -> Event | None:
         event = Event()

@@ -14,10 +14,8 @@ void processGPSData(AppContext_t *context, char *gpsSentence) {
   static uint8_t counter = 0;
   uint8_t hadFix = context->gpsFix;
   counter++;
-  
-  context->lastGpsSentence = gpsSentence;
 
-  context->gpsFix = 
+  context->gpsFix =
     (gps_get_field(gpsSentence, FIX) != NULL && 
      gps_get_field(gpsSentence, FIX)[0] != '0') ? 1 : 0; // 0 or null = no fix
 

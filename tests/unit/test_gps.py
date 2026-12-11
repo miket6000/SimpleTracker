@@ -47,31 +47,6 @@ def test_pack_negative_hemispheres_and_altitudes(firmware: Firmware) -> None:
     assert packet.geoid_sep == -55
 
 
-def test_unpack_round_trip_and_checksum(firmware: Firmware) -> None:
-    packet = GpsPacket()
-    firmware.lib.gps_pack_sentence(NORTH_EAST, ctypes.byref(packet))
-    buf = ctypes.create_string_buffer(83)
-    length = firmware.lib.gps_unpack_to_nmea(ctypes.byref(packet), buf, len(buf))
-    sentence = buf.value.decode()
-
-    assert 0 < length < len(buf)
-    assert sentence.startswith("$GNGGA,")
-    assert "123519.00" in sentence
-    assert "4807.03800,N" in sentence
-    assert "01131.00000,E" in sentence
-    assert ",1,08,0.9,545.0,M,46.9,M" in sentence
-    assert nmea_checksum(sentence) == sentence[-2:]
-
-
-def test_unpack_handles_small_buffer_without_overrun(firmware: Firmware) -> None:
-    packet = GpsPacket()
-    firmware.lib.gps_pack_sentence(NORTH_EAST, ctypes.byref(packet))
-    buf = ctypes.create_string_buffer(12)
-    length = firmware.lib.gps_unpack_to_nmea(ctypes.byref(packet), buf, len(buf))
-    assert length <= 11
-    assert buf.value.startswith(b"$GNGGA,")
-
-
 def test_test_build_sentence_injection(firmware: Firmware) -> None:
     ready = ctypes.c_uint8.in_dll(firmware.lib, "sentenceReady")
     assert ready.value == 0

@@ -27,7 +27,6 @@
 /* USER CODE BEGIN Includes */
 #include "clock.h"
 #include "board.h"
-#include "usb.h"
 #include "led.h"
 #include "led_sequences.h"
 #include "app_context.h"
@@ -35,8 +34,6 @@
 #include "tasks.h"
 #include "linktest.h"
 #include "setting.h"
-#include "command.h"
-#include "commands.h"
 #include "gps.h"
 #include "lora.h"
 #include "lora_arbitration.h"
@@ -206,31 +203,10 @@ int main(void) {
 
   /* Seed the PRNG for LoRa collision avoidance with device UID */
   lora_seed_prng(appContext.uid);
-  
-  /* init command line interpreter */
-  cmd_add("REBOOT", reboot, NULL);
-  cmd_add("I", cmd_set_interactive, NULL);
-  cmd_add("i", cmd_unset_interactive, NULL);
-  cmd_add("R", print_remote, &appContext);
-  cmd_add("L", print_str_ptr, &appContext.lastGpsSentence);
-  cmd_add("T", transmit, &appContext);
-  cmd_add("SCAN", scan, &appContext);
-  cmd_add("PAIR", pair, &appContext);
-  cmd_add("SET", set_config, NULL);
-  cmd_add("GET", get_config, NULL);
-  cmd_add("UID", print_str, &appContext.uidStr);
-  cmd_add("D", discovery_read, &appContext);
-  cmd_add("C", channel_switch, &appContext);
-  //cmd_add("ERASE", erase_flash, NULL); 
-  cmd_add("FACTORY", factory_reset, NULL);
-  cmd_add("DFU", dfu, NULL);
-#ifdef TEST_BUILD
-  cmd_add("PING", ping_test, NULL);
-  cmd_add("HELP", help, NULL);
-  cmd_add("GPSINJ", gps_inject_command, &appContext);
-  cmd_add("MODE", set_mode, &appContext);
-#endif
-  cmd_set_print_function(print); 
+
+  /* Phase 2.0: the v1 ASCII interpreter (command.c/commands.c) is gone from
+     the product build; the USB plane is replaced by the v2 binary protocol
+     (v2proto.c, Phase 2.1+). The linktest bench build keeps the parser. */
 
   /* Architecture description.
    * 

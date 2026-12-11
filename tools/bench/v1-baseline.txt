@@ -90,3 +90,6 @@ phase02 verdict: PASS
 <<< A R: 'ecceb7e8 HELLO_FROM_B_2 -32'
 phase02 verdict: PASS
 # --- REBOOT both (unpair / defaults) ---
+
+===== Sat Dec 12 04:56:39 2026 v1smoke on /dev/serial/by-id/usb-Blueskin_Design_Ltd_SimpleTracker_d0f85e68-if00 =====
+# disable interactive mode in case a previous session left it on>>> 'i'<<< None  (2003 ms)>>> 'UID'<<< 'd0f85e68'  (1001 ms)PASS  UID: 8 hex chars>>> 'GET b'<<< '4'  (1001 ms)PASS  GET b returns a bandwidth enum value>>> 'GET f'<<< '434000000'  (1002 ms)PASS  GET f == 434000000>>> 'SET b 2'<<< 'OK'  (1002 ms)PASS  SET b 2 -> OK>>> 'GET b'<<< '2'  (1002 ms)PASS  GET b == 2 after SET>>> 'SET b 4'<<< 'OK'  (1002 ms)PASS  SET b 4 (restore) -> OK>>> 'GET b'<<< '4'  (1002 ms)PASS  GET b == 4 restored>>> 'SET zz 1'<<< 'ERR'  (1002 ms)PASS  SET zz invalid label -> ERR# --- SCAN + D (needs unit B powered, tracker boot) --->>> 'SCAN'<<< 'OK'  (1002 ms)PASS  SCAN -> OK<<< (D poll 1, in-progress) 'WAIT 1'<<< (D poll 2, in-progress) 'WAIT 1'<<< (D poll 3, final) '1 ecceb7e8,-32'# re-confirm after the 6 s window>>> 'D'<<< 'NONE'  (1002 ms)PASS  SCAN -> D reaches a completed result set (count line)# read last LoRa message (may be empty, H2 >64B check)>>> 'R'<<< None  (2003 ms)# R response length: 0v1smoke: 10/10 checks passed

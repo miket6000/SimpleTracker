@@ -49,19 +49,15 @@ def test_addressed_command_for_other_uid_is_ignored(firmware: Firmware) -> None:
     assert firmware.lib.discovery_get_count() == 0
 
 
-def test_binary_gps_rx_rebuilds_nmea_with_rssi(firmware: Firmware) -> None:
+def test_binary_gps_rx_is_ignored_until_v2_events(firmware: Firmware) -> None:
+    """Phase 2.0: the v1 NMEA rebuild + lastLoraMessage store are gone; a
+    binary GPS packet is a no-op until Phase 2.3/2.4 stream EVT_TELEMETRY."""
     ctx, ctx_ptr = firmware.new_context()
     packet = GpsPacket(time_s=45319, latitude=480703800, longitude=113100000, flags=1)
-    # The real LoRa RX buffer is LORA_MAX_MSG_LEN (100); unpack writes a full NMEA.
     message = ctypes.create_string_buffer(b"12345678 " + bytes(packet), 100)
 
     firmware.lib.processLoRaRx(ctx_ptr, message, 9 + ctypes.sizeof(packet))
-    reported = ctypes.string_at(ctx.lastLoraMessage).decode(errors="replace")
-
-    assert reported.startswith("12345678 $GNGGA,")
-    assert "123519.00" in reported
-    assert "4807.03800,N" in reported
-    assert reported.endswith(" -60")
+    assert firmware.pop_event() is None  # no tx event, no crash
 
 
 def test_gps_update_marks_fix_and_queues_every_second_packet(firmware: Firmware) -> None:

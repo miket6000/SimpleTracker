@@ -18,8 +18,6 @@ typedef struct {
   bool gpsFix;
   LedHandle *led;
   LoRa_t *lora;
-  char *lastGpsSentence;
-  char *lastLoraMessage;
   int16_t rssi;
   uint8_t loraRxLen;
   uint8_t mode;
