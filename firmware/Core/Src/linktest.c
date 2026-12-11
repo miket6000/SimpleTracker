@@ -15,7 +15,8 @@
 //                  defaults to auto-computed from SF/BW; an explicit CFG l
 //                  overrides it (shown as l=<v>* in GET).
 //   TX <hex>       one raw burst (no UID prefix), single hex token
-//   TXTEST [n] [gap_ms]   stream the 64 B signature pattern (seq in bits 0-1)
+//   TXTEST [n] [gap_ms] [len]  stream the signature pattern (seq in bits 0-1,
+//                  pattern-cycled from byte 2; len <= LORA_MAX_MSG_LEN, default 64)
 //   RX             one-shot blocking receive, hex + RSSI + SNR
 //   RXS on|off     continuous receive printing (hex + RSSI + SNR per burst)
 //   CAP on|off     capture received pattern bursts into the corruption ring
@@ -91,6 +92,7 @@ static struct {
   bool     customMode;
   uint16_t remaining;
   uint16_t gap;
+  uint16_t len;      // payload length per burst (default LT_PATTERN_LEN)
   uint32_t nextAt;
   uint16_t seq;
   bool     inFlight;
@@ -254,13 +256,17 @@ static void lt_tx_cmd(void *parameter) {
 static void lt_txtest(void *parameter) {
   char *nstr = cmd_get_param();
   char *gstr = cmd_get_param();
+  char *lstr = cmd_get_param();
   uint16_t n = nstr ? (uint16_t)atoi(nstr) : 10;
   uint16_t g = gstr ? (uint16_t)atoi(gstr) : 300;
+  uint16_t l = lstr ? (uint16_t)atoi(lstr) : LT_PATTERN_LEN;
   if (n == 0) n = 10;
+  if (l == 0 || l > LORA_MAX_MSG_LEN) l = LT_PATTERN_LEN;
   lt_tx.active = true;
   lt_tx.customMode = false;
   lt_tx.remaining = n;
   lt_tx.gap = g;
+  lt_tx.len = l;
   lt_tx.nextAt = HAL_GetTick();
   lt_tx.inFlight = false;
   print("OK");
@@ -472,15 +478,15 @@ void linktest_tick(void) {
 
   if (lt_tx.active && !lt_tx.inFlight && lt_tx.remaining > 0 &&
       (int32_t)(HAL_GetTick() - lt_tx.nextAt) >= 0) {
-    uint8_t buf[LT_PATTERN_LEN];
+    uint8_t buf[LORA_MAX_MSG_LEN];
     buf[0] = (uint8_t)lt_tx.seq;
     buf[1] = (uint8_t)(lt_tx.seq >> 8);
-    if (lt_tx.customMode) {
-      memcpy(&buf[2], &lt_tx.customBuf[2], LT_PATTERN_LEN - 2);
-    } else {
-      memcpy(&buf[2], &LT_PATTERN[2], LT_PATTERN_LEN - 2);
+    // known pattern from byte 2, cycled (LT_PATTERN is 64 B; longer frames
+    // repeat it so the host can verify byte-for-byte at any length)
+    for (int i = 2; i < lt_tx.len; i++) {
+      buf[i] = LT_PATTERN[i % LT_PATTERN_LEN];
     }
-    LoRa_Transmit(l, buf, LT_PATTERN_LEN);
+    LoRa_Transmit(l, buf, lt_tx.len);
     lt_stats.txReq++;
     lt_tx.seq++;
     lt_tx.remaining--;
