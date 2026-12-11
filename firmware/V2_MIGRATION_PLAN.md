@@ -41,6 +41,12 @@ the per-step `arm-none-eabi-size` gate is the binding one.
 | After Phase 3+4 (air V2 in, v1 air shim out) | ≤ 30 100 B | ≤ 4 300 B | ≥ 2 650 B |
 | After Phase 5 (raw ADC, raw UART — now optional deep prune) | ≈ 27 100 B | ≤ 4 200 B | ≈ 5 600 B |
 
+**Measured after Phase 1 (2026-12-12):** 30 388 text / 30 776 bin, bss 4 824.
+With the v1 flash filesystem deleted, the v1 linker region was widened to the
+full 32 K (commit `21db46d`) — the last-page info-page reservation belongs to
+the bench-BL layout only (`STM32F042G6Ux_FLASH_APP.ld`), and installing the BL
+later replaces the v1 image wholesale. **v1 headroom is now ~1.99 KB.**
+
 **Re-baseline 2026-12-11.** Commits `ef07e58` + `d44b077` (paired-tracker deaf
 fix; LoRa event-loss/SPI-reentrancy fix; LDRO ordering fix; linktest DFU
 escape hatch) cost ~+112 B text / ~+350 B bin over the 2026-10-25 baseline.
