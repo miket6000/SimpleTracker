@@ -522,7 +522,12 @@ def v1smoke(ser, scan=True, out=None):
           and all(c in "0123456789abcdefABCDEF" for c in r.strip()))
 
     r = step("GET b")
-    check("GET b == 3 (62.5 kHz default, H1)", r == "3")
+    orig_b = r
+    # Compiled default is LORA_BW_125 (setting.h, commit 22588f1) but units
+    # may carry a persisted value in the v1 flash filesystem; accept any
+    # enum digit and restore whatever we found.
+    check("GET b returns a bandwidth enum value",
+          r is not None and r.strip() in [str(i) for i in range(7)])
 
     r = step("GET f")
     check("GET f == 434000000", r == "434000000")
@@ -531,10 +536,10 @@ def v1smoke(ser, scan=True, out=None):
     check("SET b 2 -> OK", r == "OK")
     r = step("GET b")
     check("GET b == 2 after SET", r == "2")
-    r = step("SET b 3")
-    check("SET b 3 (restore) -> OK", r == "OK")
+    r = step(f"SET b {orig_b}")
+    check(f"SET b {orig_b} (restore) -> OK", r == "OK")
     r = step("GET b")
-    check("GET b == 3 restored", r == "3")
+    check(f"GET b == {orig_b} restored", r == orig_b)
 
     r = step("SET zz 1")
     check("SET zz invalid label -> ERR", r == "ERR")
