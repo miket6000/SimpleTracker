@@ -137,6 +137,11 @@ void v2_on_telemetry(uint32_t uid, const GpsPacket_t *pkt, int8_t rssi);
  * Call from the main loop every tick (task_usb). */
 void v2_poll(AppContext_t *ctx);
 
+/* DEBUG_MODE (spec §4.17): when enabled, the air layer may push ASCII
+ * log lines as TYPE_DBG frames (event-counter SEQ, ≤ 70 B payload). */
+bool v2_debug_enabled(void);
+void v2_send_dbg(const char *line);
+
 /* Reset framer/ring/state (unit tests; also useful after a host reconnect
  * glitch). Does not change the HELLO-ed state. */
 void v2_reset(void);

@@ -131,3 +131,62 @@ PASS  EVT_OFFLINE exactly once (age>=10)
 PASS  A re-HELLOs after REBOOT
 PASS  fresh DISCOVER sees B again
 phase2.4 bench: 7/7 checks passed
+PASS  DEBUG_MODE 1 -> RSP_OK
+    DBG lines seen: 1; first: RX len=27 rssi=-32
+
+PASS  DBG frames stream during DISCOVER
+PASS  DBG is RX log line
+PASS  DEBUG_MODE 0 -> RSP_OK
+PASS  SETTINGS_SET b 2 -> RSP_OK
+PASS  SETTINGS_GET shows b=2
+PASS  SETTINGS_SAVE -> NOT_SUPPORTED
+PASS  SETTINGS_RELOAD -> NOT_SUPPORTED
+PASS  FACTORY -> NOT_SUPPORTED
+PASS  DEBUG_MODE 1 -> RSP_OK
+    DBG lines seen: 1; first: RX len=27 rssi=-32
+
+PASS  DBG frames stream during DISCOVER
+PASS  DBG is RX log line
+PASS  DEBUG_MODE 0 -> RSP_OK
+PASS  SETTINGS_SET b 2 -> RSP_OK
+PASS  SETTINGS_GET shows b=2
+PASS  SETTINGS_SAVE -> NOT_SUPPORTED
+PASS  SETTINGS_RELOAD -> NOT_SUPPORTED
+PASS  FACTORY -> NOT_SUPPORTED
+FAIL  REBOOT -> RSP_OK
+PASS  pre-HELLO INFO -> NOT_SUPPORTED after reboot
+PASS  HELLO after reboot
+PASS  settings back to compiled default (b=4) after reboot
+phase2.5 bench: 12/13 checks passed
+PASS  DEBUG_MODE 1 -> RSP_OK
+    DBG lines seen: 1; first: RX len=27 rssi=-33
+
+PASS  DBG frames stream during DISCOVER
+PASS  DBG is RX log line
+PASS  DEBUG_MODE 0 -> RSP_OK
+PASS  SETTINGS_SET b 2 -> RSP_OK
+PASS  SETTINGS_GET shows b=2
+PASS  SETTINGS_SAVE -> NOT_SUPPORTED
+PASS  SETTINGS_RELOAD -> NOT_SUPPORTED
+PASS  FACTORY -> NOT_SUPPORTED
+FAIL  REBOOT -> RSP_OK
+PASS  pre-HELLO INFO -> NOT_SUPPORTED after reboot
+PASS  HELLO after reboot
+PASS  settings back to compiled default (b=4) after reboot
+phase2.5 bench: 12/13 checks passed
+PASS  DEBUG_MODE 1 -> RSP_OK
+    DBG lines seen: 1; first: RX len=27 rssi=-32
+
+PASS  DBG frames stream during DISCOVER
+PASS  DBG is RX log line
+PASS  DEBUG_MODE 0 -> RSP_OK
+PASS  SETTINGS_SET b 2 -> RSP_OK
+PASS  SETTINGS_GET shows b=2
+PASS  SETTINGS_SAVE -> NOT_SUPPORTED
+PASS  SETTINGS_RELOAD -> NOT_SUPPORTED
+PASS  FACTORY -> NOT_SUPPORTED
+PASS  REBOOT -> RSP_OK
+PASS  pre-HELLO INFO -> NOT_SUPPORTED after reboot
+PASS  HELLO after reboot
+PASS  settings back to compiled default (b=4) after reboot
+phase2.5 bench: 13/13 checks passed

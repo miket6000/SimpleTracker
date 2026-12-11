@@ -68,6 +68,7 @@ typedef struct {
 static V2Rx rx;
 
 static bool helloed;   // HELLO gate (spec §4 preamble)
+static bool debug_mode;
 static bool v2_helloed(void);
 void v2_set_helloed(void);
 
@@ -277,6 +278,12 @@ void v2_flush(void) {
     if (n == 0) break;
     tx.flushed += (uint16_t)n;
   }
+  // kick the endpoint: without this the frame waits in the TinyUSB FIFO
+  // for the next write_flush anywhere in the firmware (found via the
+  // REBOOT path, which resets before any other flush can run).
+  if (tx.flushed > 0) {
+    tud_cdc_write_flush();
+  }
   if (tx.flushed == tx.len) {
     tx.len = 0;
     tx.flushed = 0;
@@ -470,12 +477,97 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
 
   case V2_OP_REBOOT:
     v2_send_rsp_ok(seq, NULL, 0);
-    HAL_Delay(100);          // let the ring drain over USB
+    // Pump the USB stack so the RSP_OK actually leaves the FIFO before
+    // the reset kills the peripheral (the main loop never reaches the
+    // next tud_task() from inside this handler).
+    for (uint8_t i = 0; i < 10; i++) {
+      tud_task();
+      HAL_Delay(10);
+    }
     HAL_NVIC_SystemReset();
     break;                   // (not reached)
 
+  case V2_OP_FACTORY:
+    // persistence is not compiled in (Phase 1.3 decision, caps bit 2 = 0)
+    v2_send_rsp_err(seq, V2_ERR_NOT_SUPPORTED);
+    break;
+
+  case V2_OP_SETTINGS_SAVE:
+  case V2_OP_SETTINGS_RELOAD:
+    v2_send_rsp_err(seq, V2_ERR_NOT_SUPPORTED);
+    break;
+
+  case V2_OP_SETTINGS_GET: {
+    // [n u8] then n x [label u8][value u32] (spec §4.13)
+    uint8_t out[1 + 10 * 5];
+    Setting **list = get_settings();
+    uint8_t n = 0;
+    for (uint8_t i = 0; list[i] != NULL; i++) {
+      out[1 + n * 5] = (uint8_t)list[i]->label;
+      put_u32le(&out[2 + n * 5], list[i]->value);
+      n++;
+    }
+    out[0] = n;
+    v2_send_rsp_ok(seq, out, (uint16_t)(1 + n * 5));
+    break;
+  }
+
+  case V2_OP_SETTINGS_SET: {
+    // [label u8][value u32]; radio-able labels re-apply the radio (§4.14)
+    if (len != 6) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    char label = (char)payload[1];
+    uint32_t value = le32(payload + 2);
+    Setting *s = setting(label);
+    if (s == NULL) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_ARG);
+      break;
+    }
+    // envelope stopgap: validate the resulting sf/bw combination
+    if (label == 's' || label == 'b') {
+      uint8_t sf = (label == 's') ? (uint8_t)value
+                                  : (uint8_t)setting('s')->value;
+      uint8_t bw = (label == 'b') ? (uint8_t)value
+                                  : (uint8_t)setting('b')->value;
+      if (!lora_envelope_ok(sf, bw)) {
+        v2_send_rsp_err(seq, V2_ERR_BAD_ARG);
+        break;
+      }
+    }
+    s->value = value;
+    if (label == 'f' || label == 's' || label == 'b' || label == 'c'
+        || label == 'd' || label == 'p') {
+      // immediate radio re-apply with the updated table
+      ctx->lora->codingRate = (LoRaCodingRate_t)setting('c')->value;
+      ctx->lora->txPower = (LoRaTxPower_t)(int8_t)setting('d')->value;
+      ctx->lora->preambleLength = (uint8_t)setting('p')->value;
+      LoRa_ApplyConfig(ctx->lora, setting('f')->value,
+                       (uint8_t)setting('s')->value,
+                       (uint8_t)setting('b')->value);
+      LoRa_Receive(ctx->lora, LORA_RX_TIMEOUT_MS);
+    }
+    v2_send_rsp_ok(seq, NULL, 0);
+    break;
+  }
+
+  case V2_OP_DEBUG_MODE: {
+    if (len != 2) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    debug_mode = (payload[1] != 0);
+    v2_send_rsp_ok(seq, NULL, 0);
+    break;
+  }
+
   case V2_OP_DFU_BOOT:  // bench extension, see v2proto.h
     v2_send_rsp_ok(seq, NULL, 0);
+    for (uint8_t i = 0; i < 5; i++) {
+      tud_task();
+      HAL_Delay(10);
+    }
     dfu_enter_bootloader();
     break;                   // (not reached)
 
@@ -799,6 +891,24 @@ void v2_poll(AppContext_t *ctx) {
       disc_report_pending = false;
     }
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * DBG channel (Phase 2.5)
+ * ------------------------------------------------------------------------ */
+
+bool v2_debug_enabled(void) { return debug_mode; }
+
+void v2_send_dbg(const char *line) {
+  if (!debug_mode || line == NULL) return;
+  uint16_t n = (uint16_t)strlen(line);
+  if (n > 70) n = 70;   // plan: keep DBG frames small
+  uint8_t frame[10 + 70];
+  tx.evt_seq++;
+  uint16_t flen = build_frame(V2_TYPE_DBG, tx.evt_seq,
+                              (const uint8_t *)line, n, frame);
+  enqueue_frame(frame, flen);
+  v2_flush();
 }
 
 /* ---------------------------------------------------------------------------

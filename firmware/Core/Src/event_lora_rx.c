@@ -57,6 +57,29 @@ static bool parse_config_payload(const char *payload,
 
 void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
 
+  // Phase 2.5: optional DBG stream (DEBUG_MODE): one line per air frame.
+  if (v2_debug_enabled()) {
+    char dbg[40];
+    char *p = dbg;
+    const char prefix[] = "RX len=";
+    memcpy(p, prefix, sizeof(prefix) - 1);
+    p += sizeof(prefix) - 1;
+    char num[8];
+    itoa(len, num, 10);
+    uint8_t n = (uint8_t)strlen(num);
+    memcpy(p, num, n);
+    p += n;
+    memcpy(p, " rssi=", 6);
+    p += 6;
+    itoa(context->rssi, num, 10);
+    n = (uint8_t)strlen(num);
+    memcpy(p, num, n);
+    p += n;
+    *p++ = '\n';
+    *p = '\0';
+    v2_send_dbg(dbg);
+  }
+
   // Check if the message is a structured command with sender prefix
   if (len >= MIN_CMD_LEN && loraMessage[OFS_CMD_START] == '&') {
 

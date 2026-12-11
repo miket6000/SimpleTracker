@@ -507,3 +507,86 @@ def test_telemetry_and_offline_events(v2) -> None:
     msg = ctypes.create_string_buffer(b"11111111 " + bytes(19), 128)
     lib.processLoRaRx(ctx_ptr, msg, 9 + 19)
     assert len(device_frames(lib)) == 0
+
+
+# ---- Phase 2.5: DBG + SETTINGS + FACTORY --------------------------------
+
+def settings_get(lib, ctx_ptr, seq: int) -> bytes:
+    f = encode_frame(TYPE_CMD, seq, bytes([0x0E]))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    frames = device_frames(lib)
+    return frames[0][2]
+
+
+def test_debug_mode_gates_dbg_frames(v2) -> None:
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    lib.test_set_tick(5000)
+
+    # air RX with debug OFF: no DBG frames
+    msg = ctypes.create_string_buffer(b"ecceb7e8 &12345678Uecceb7e8", 128)
+    lib.processLoRaRx(ctx_ptr, msg, 28)
+    assert len(device_frames(lib)) == 0
+
+    # DEBUG_MODE 1 -> RSP_OK; air RX now streams DBG lines
+    f = encode_frame(TYPE_CMD, 2, bytes([0x14, 1]))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    device_frames(lib)
+    lib.processLoRaRx(ctx_ptr, msg, 28)
+    frames = device_frames(lib)
+    dbg = [fr for fr in frames if fr[0] == 5]
+    assert len(dbg) == 1 and dbg[0][2] == b"RX len=28 rssi=-60\n"
+    # DEBUG_MODE 0 -> silent again
+    f = encode_frame(TYPE_CMD, 3, bytes([0x14, 0]))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    device_frames(lib)
+    lib.processLoRaRx(ctx_ptr, msg, 28)
+    assert len(device_frames(lib)) == 0
+
+
+def test_settings_get_set(v2) -> None:
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+
+    payload = settings_get(lib, ctx_ptr, 2)
+    n = payload[0]
+    assert n == 8   # f s b c d o p m
+    table = {payload[1 + i * 5]: int.from_bytes(payload[2 + i * 5:6 + i * 5],
+                                               "little") for i in range(n)}
+    assert table == {ord('f'): 434000000, ord('s'): 9, ord('b'): 4,
+                     ord('c'): 1, ord('d'): 22, ord('o'): 150,
+                     ord('p'): 8, ord('m'): 1}
+
+    # SET b 2 -> radio re-applied, GET shows it
+    before = lib.test_config_calls()
+    f = encode_frame(TYPE_CMD, 3, bytes([0x0F]) + b'b' + u32le(2))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][0] == TYPE_RSP_OK
+    assert lib.test_config_calls() == before + 1
+    payload = settings_get(lib, ctx_ptr, 4)
+    assert int.from_bytes(payload[2 + 2 * 5:6 + 2 * 5], "little") == 2
+
+    # corrupt-prone envelope cell -> BAD_ARG, value not applied
+    f = encode_frame(TYPE_CMD, 5, bytes([0x0F]) + b's' + u32le(11))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][2][0] == 3
+    payload = settings_get(lib, ctx_ptr, 6)
+    assert int.from_bytes(payload[2 + 1 * 5:6 + 1 * 5], "little") == 9
+
+    # unknown label -> BAD_ARG
+    f = encode_frame(TYPE_CMD, 7, bytes([0x0F]) + b'z' + u32le(1))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][2][0] == 3
+
+
+def test_factory_and_persistence_stubs(v2) -> None:
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    for op in (0x10, 0x11, 0x13):   # SAVE / RELOAD / FACTORY
+        f = encode_frame(TYPE_CMD, 2, bytes([op]))
+        lib.v2_usb_rx(ctx_ptr, f, len(f))
+        frames = device_frames(lib)
+        assert frames[0][0] == TYPE_RSP_ERR and frames[0][2][0] == 5, hex(op)

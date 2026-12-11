@@ -28,6 +28,10 @@ Setting *settingList[] = {
   NULL
 };
 
+Setting **get_settings() {
+  return settingList;
+}
+
 void setting_reset() {
   uint8_t i = 0;
   while (settingList[i] != NULL) {

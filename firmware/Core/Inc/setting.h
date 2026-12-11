@@ -21,7 +21,8 @@ typedef struct {
   uint32_t initial;
 } Setting;
 
-void setting_reset();
+Setting **get_settings(void);
+void setting_reset(void);
 Setting *setting(char label);
 
 #endif // SETTING_H
