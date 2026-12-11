@@ -154,7 +154,7 @@ truth:
 |---|---|---|---|
 | Re-baseline (pre-Phase-1) | 31 304 / 31 696 | — | ~48 B slack |
 | 1.1 ST USB remnant | 31 024 / 31 412 | −280 | est. −450 (ST-CDC buffers were never linked) |
-| 1.2 print() H2 fix | 31 238 / 31 636 → final 31 232 / 31 620 | +208 | est. +50 (see commit for memmove story) |
+| 1.2 print() H2 fix | 31 232 / 31 620 | +208 | est. +50 (see commit for memmove story) |
 | 1.3 filesystem delete | 30 528 / 30 916 | −704 | est. −760 ✓ |
 | 1.4 TIM16 + hal_tim | 30 208 / 30 596 | −320 | est. −100 (hal_tim.c removal paid extra) |
 | 1.5 M3 NAK guards | 30 248 / 30 636 | +40 | est. +40 ✓ |
