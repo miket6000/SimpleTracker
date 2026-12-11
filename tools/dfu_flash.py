@@ -75,6 +75,13 @@ def crc16_usb(data: bytes) -> int:
     return crc
 
 
+def v2_hello_frame() -> bytes:
+    """CMD frame, SEQ 0, payload [0x00] (HELLO) - safe liveness probe."""
+    body = bytes([0x02, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00])
+    c = crc16_usb(body)
+    return V2_SYNC + body + bytes([c & 0xFF, c >> 8])
+
+
 def v2_dfu_boot_frame() -> bytes:
     """CMD frame, SEQ 0, payload [0xF0]. CRC covers VER..payload end."""
     body = bytes([0x02, 0x01, 0x00, 0x00, 0x01, 0x00, 0xF0])
@@ -201,13 +208,26 @@ def probe_uid(port_path: str, timeout: float = 2.0) -> str | None:
 
 
 def cdc_is_live(port) -> bool:
-    """True when the CDC node answers a ``UID`` probe.
+    """True when the CDC node answers a probe.
 
     The kernel can keep a stale tty node after a hub VBUS cut or HIL teardown
     (still VID:PID+location, opens fine, reads EOF) — a liveness probe stops
-    the tool writing a firmware image into a corpse node.
+    the tool writing a firmware image into a corpse node. V2 images answer a
+    binary HELLO frame; pre-2.0 images answer the ASCII ``UID`` command.
     """
-    return probe_uid(str(getattr(port, "device", "")), timeout=1.0) is not None
+    try:
+        with serial.Serial(str(getattr(port, "device", "")), timeout=1.0) as ser:
+            ser.reset_input_buffer()
+            ser.write(v2_hello_frame())
+            ser.flush()
+            if ser.read(64).strip():
+                return True
+            ser.reset_input_buffer()
+            ser.write(b"UID\n")
+            ser.flush()
+            return bool(ser.read(64).strip())
+    except Exception:
+        return False
 
 
 def enter_dfu(port_path: str, device_path: str) -> str:

@@ -14,3 +14,27 @@ decoded 10 frames:
     type=2 seq=9 payload=02 00 03 00 68 5E F8 D0
     type=2 seq=10 payload=02 00 03 00 68 5E F8 D0
 phase2 framer: PASS
+--> A5 5A 02 01 01 00 01 00 00 EC 49
+<-- A5 5A 02 02 01 00 08 00 02 00 03 00 68 5E F8 D0 DD 15
+PASS  HELLO -> RSP_OK fw2.0 caps3
+--> A5 5A 02 01 02 00 01 00 01 1F B7
+<-- A5 5A 02 02 02 00 10 00 80 50 DE 19 09 04 01 16 00 C9 0F 2E 00 00 00 00 7A 78
+PASS  INFO -> 16B payload (radio prefix + mode/vbat/uptime)
+--> A5 5A 02 01 03 00 09 00 03 A0 F1 E5 19 09 03 01 16 B3 7E
+<-- A5 5A 02 02 03 00 00 00 0F 5A
+PASS  RADIO_CONFIG -> RSP_OK
+--> A5 5A 02 01 04 00 01 00 04 3F 2A
+<-- A5 5A 02 02 04 00 08 00 A0 F1 E5 19 09 03 01 16 1F 0C
+PASS  RADIO_READ echoes new params
+--> A5 5A 02 01 05 00 09 00 03 80 50 DE 19 09 04 01 16 60 9E
+<-- A5 5A 02 02 05 00 00 00 96 7D
+PASS  RADIO_CONFIG restore defaults -> RSP_OK
+--> A5 5A 02 01 06 00 09 00 03 80 50 DE 19 04 03 01 16 D3 ED
+<-- A5 5A 02 03 06 00 01 00 03 1B 95
+PASS  RADIO_CONFIG sf=4 -> BAD_ARG
+--> A5 5A 02 01 07 00 09 00 03 A0 F1 E5 19 0B 03 01 16 76 96
+<-- A5 5A 02 03 07 00 01 00 03 4A 3F
+PASS  RADIO_CONFIG sf11/bw62.5 (corrupt cell) -> BAD_ARG
+--> ASCII 'SET f 434000000\n'  <-- 0 bytes (expect 0)
+PASS  v1 ASCII garbage silently dropped
+phase2.2 bench: 8/8 checks passed

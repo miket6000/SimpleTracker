@@ -8,6 +8,8 @@
 #include "tusb.h"
 #include "dfu.h"
 #include "stm32f0xx_hal.h"
+#include "setting.h"
+#include "config.h"
 #include <string.h>
 
 /* ---------------------------------------------------------------------------
@@ -295,6 +297,28 @@ void v2_send_evt(uint8_t ev, const uint8_t *data, uint16_t len) {
  * Dispatcher (spec §4): every CMD gets exactly one terminal response
  * ------------------------------------------------------------------------ */
 
+static void put_u32le(uint8_t *out, uint32_t v) {
+  out[0] = (uint8_t)v; out[1] = (uint8_t)(v >> 8);
+  out[2] = (uint8_t)(v >> 16); out[3] = (uint8_t)(v >> 24);
+}
+
+/* INFO / RADIO_READ payload from the settings table. 8 bytes for radio
+ * prefix only, 16 for full INFO (spec §4.2/§4.4). */
+static uint16_t build_info(AppContext_t *ctx, uint8_t *out, bool full) {
+  put_u32le(&out[0], setting('f')->value);
+  out[4] = (uint8_t)setting('s')->value;
+  out[5] = (uint8_t)setting('b')->value;
+  out[6] = (uint8_t)setting('c')->value;
+  out[7] = (uint8_t)setting('d')->value;
+  if (!full) return 8;
+  out[8] = (ctx->mode == MODE_GROUND_STATION) ? 0 : 1;  // spec §4.2 mode
+  out[9] = (uint8_t)(ctx->voltage & 0xFF);
+  out[10] = (uint8_t)(ctx->voltage >> 8);
+  put_u32le(&out[11], HAL_GetTick() / 1000U);
+  out[15] = 0;  // fw_sel reserved
+  return 16;
+}
+
 void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
                  const uint8_t *payload, uint16_t len) {
   if (type != V2_TYPE_CMD) {
@@ -336,6 +360,59 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
     v2_send_rsp_ok(seq, NULL, 0);
     dfu_enter_bootloader();
     break;                   // (not reached)
+
+  case V2_OP_INFO: {
+    uint8_t out[16];
+    uint16_t n = build_info(ctx, out, true);
+    v2_send_rsp_ok(seq, out, n);
+    break;
+  }
+
+  case V2_OP_RADIO_READ: {
+    uint8_t out[8];
+    build_info(ctx, out, false);
+    v2_send_rsp_ok(seq, out, 8);
+    break;
+  }
+
+  case V2_OP_RADIO_CONFIG: {
+    // args [freq u32][sf u8][bw u8][cr u8][tx_pwr u8] after the opcode
+    if (len != 9) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    uint32_t freq = (uint32_t)payload[1] | ((uint32_t)payload[2] << 8)
+                  | ((uint32_t)payload[3] << 16) | ((uint32_t)payload[4] << 24);
+    uint8_t sf = payload[5];
+    uint8_t bw = payload[6];
+    uint8_t cr = payload[7];
+    int8_t pwr = (int8_t)payload[8];
+    if (freq == 0 || sf < 5 || sf > 12 || bw > 6 || cr < 1 || cr > 4
+        || pwr < -9 || pwr > 22) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_ARG);
+      break;
+    }
+    // Modulation envelope (Phase 1.6 stopgap carried forward; Phase 3.4
+    // formalises it): corrupt-prone cells are rejected before the radio
+    // is reconfigured.
+    if (!lora_envelope_ok(sf, bw)) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_ARG);
+      break;
+    }
+    // v1 'C' logic verbatim: settings updated, radio re-init, re-enter RX.
+    setting('f')->value = freq;
+    setting('s')->value = sf;
+    setting('b')->value = bw;
+    setting('c')->value = cr;
+    setting('d')->value = (uint32_t)(uint8_t)pwr;
+    ctx->lora->codingRate = (LoRaCodingRate_t)cr;
+    ctx->lora->txPower = (LoRaTxPower_t)pwr;
+    LoRa_ApplyConfig(ctx->lora, freq, sf, bw);
+    LoRa_Receive(ctx->lora, LORA_RX_TIMEOUT_MS);
+    ctx->pendingConfigSwitch = false;
+    v2_send_rsp_ok(seq, NULL, 0);
+    break;
+  }
 
   default:
     // known-but-unimplemented until this opcode's phase lands (2.2..2.5)
