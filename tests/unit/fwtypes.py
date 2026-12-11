@@ -32,6 +32,10 @@ class Setting(ctypes.Structure):
     ]
 
 
+class V2AirTx(ctypes.Structure):
+    _fields_ = [("len", ctypes.c_uint8), ("frame", ctypes.c_ubyte * 34)]
+
+
 class AppContext(ctypes.Structure):
     _fields_ = [
         ("uid", ctypes.c_uint32),
@@ -141,7 +145,7 @@ class Firmware:
         lib.lora_schedule_delayed_response.argtypes = [ctypes.c_void_p, ctypes.c_uint16]
         lib.lora_process_delayed_response.argtypes = [ctypes.c_void_p]
         lib.discovery_start.argtypes = []
-        lib.discovery_add_response.argtypes = [ctypes.c_char_p, ctypes.c_int16]
+        lib.discovery_add_response.argtypes = [ctypes.c_uint32, ctypes.c_int16]
         lib.discovery_add_response.restype = ctypes.c_bool
         lib.discovery_is_complete.argtypes = []
         lib.discovery_is_complete.restype = ctypes.c_bool
@@ -149,9 +153,7 @@ class Firmware:
         lib.discovery_is_active.restype = ctypes.c_bool
         lib.discovery_get_count.argtypes = []
         lib.discovery_get_count.restype = ctypes.c_uint8
-        lib.discovery_get_results.argtypes = [ctypes.c_char_p, ctypes.c_uint16]
 
-        lib.processLoRaTx.argtypes = [ctypes.POINTER(AppContext), ctypes.c_char_p]
         lib.processLoRaGpsTx.argtypes = [ctypes.POINTER(AppContext), ctypes.POINTER(GpsPacket)]
         lib.processLoRaRx.argtypes = [ctypes.POINTER(AppContext), ctypes.c_char_p, ctypes.c_uint8]
         lib.processGPSData.argtypes = [ctypes.POINTER(AppContext), ctypes.c_char_p]

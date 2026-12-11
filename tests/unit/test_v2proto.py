@@ -13,13 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from fwtypes import Firmware, Event, AppContext
+from fwtypes import Firmware, Event, AppContext, V2AirTx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from v2bench import Decoder, encode_frame  # noqa: E402
 
 TYPE_CMD, TYPE_RSP_OK, TYPE_RSP_ERR, TYPE_EVT = 1, 2, 3, 4
-EVENT_LORA_TX = 2
+EVENT_LORA_TX_AIR = 6
 
 
 def device_frames(lib) -> list:
@@ -288,14 +288,18 @@ def test_discover_streams_events(v2) -> None:
     f = encode_frame(TYPE_CMD, 2, bytes([0x05]))  # DISCOVER defaults
     lib.v2_usb_rx(ctx_ptr, f, len(f))
     assert device_frames(lib)[0][0] == TYPE_RSP_OK
-    # the v1 air SCAN-equivalent was queued
+    # the v2 air INQ_REQ broadcast frame was queued
     ev = firmware_event(lib)
-    assert ev is not None and ev.type == EVENT_LORA_TX
-    assert ctypes.string_at(ev.data) == b"&ffffffffU"
+    assert ev is not None and ev.type == EVENT_LORA_TX_AIR
+    pkt = ctypes.cast(ev.data, ctypes.POINTER(V2AirTx)).contents
+    assert bytes(pkt.frame[:pkt.len]) == GS_UID.to_bytes(4, "little") \
+        + b"\xff\xff\xff\xff" + bytes([0x01, 0])
 
-    # a tracker answers: "<uid> &<gs>U<uid>" (v1 air format)
-    msg = lib_rx_message(lib, ctx_ptr, sender=b"ecceb7e8", command=b"U")
-    lib.processLoRaRx(ctx_ptr, msg, len(msg))
+    # a tracker answers: INQ_REP full frame (src=B, dst=GS)
+    msg = ctypes.create_string_buffer(
+        (0xECCEB7E8).to_bytes(4, "little") + GS_UID.to_bytes(4, "little")
+        + bytes([0x02, 0]), 64)
+    lib.processLoRaRx(ctx_ptr, msg, 10)
     lib.v2_poll(ctx_ptr)  # events stream from the poll/tick
     frames = device_frames(lib)
     assert frames[0][0] == TYPE_EVT and frames[0][2] == bytes([0x01]) \
@@ -314,13 +318,6 @@ def firmware_event(lib):
     if lib.eventQueue_pop(ctypes.byref(ev)):
         return ev
     return None
-
-
-def lib_rx_message(lib, ctx_ptr, sender: bytes, command: bytes,
-                   payload: bytes = b"") -> ctypes.Array:
-    # same layout fwtypes.rx_message builds: "<sender> &<dest><cmd><payload>"
-    msg = sender + b" &12345678" + command + payload
-    return ctypes.create_string_buffer(msg, 128)
 
 
 def test_discover_cancel_reports_partial(v2) -> None:
@@ -348,14 +345,15 @@ def test_voltage_req_and_reply(v2) -> None:
     f = encode_frame(TYPE_CMD, 2, bytes([0x0D]) + uid_bytes(uid_b))
     lib.v2_usb_rx(ctx_ptr, f, len(f))
     assert device_frames(lib)[0][0] == TYPE_RSP_OK
-    ev = firmware_event(lib)
-    assert ev is not None and ev.type == EVENT_LORA_TX
-    assert ctypes.string_at(ev.data) == b"&ecceb7e8V"
+    frame = air_tx_frame(lib)
+    assert frame == GS_UID.to_bytes(4, "little") + uid_bytes(uid_b) \
+        + bytes([0x05, 0])
 
-    # tracker replies: "<uid> &<gs>V<_mv>"
-    msg = lib_rx_message(lib, ctx_ptr, sender=b"ecceb7e8",
-                         command=b"V", payload=b"3850")
-    lib.processLoRaRx(ctx_ptr, msg, len(msg))
+    # tracker replies with a VOLT_REP frame [src=B][dst=GS][06][02][mv]
+    msg = ctypes.create_string_buffer(
+        uid_bytes(uid_b) + GS_UID.to_bytes(4, "little")
+        + bytes([0x06, 2]) + (3850).to_bytes(2, "little"), 64)
+    lib.processLoRaRx(ctx_ptr, msg, 12)
     lib.v2_poll(ctx_ptr)
     frames = device_frames(lib)
     assert frames[-1][0] == TYPE_EVT
@@ -364,9 +362,10 @@ def test_voltage_req_and_reply(v2) -> None:
         + (3850).to_bytes(2, "little") + bytes([256 - 60 & 0xFF])
 
     # a stale reply (no pending request) is ignored, not re-answered
-    msg = lib_rx_message(lib, ctx_ptr, sender=b"ecceb7e8",
-                         command=b"V", payload=b"3850")
-    lib.processLoRaRx(ctx_ptr, msg, len(msg))
+    msg = ctypes.create_string_buffer(
+        uid_bytes(uid_b) + GS_UID.to_bytes(4, "little")
+        + bytes([0x06, 2]) + (3850).to_bytes(2, "little"), 64)
+    lib.processLoRaRx(ctx_ptr, msg, 12)
     assert firmware_event(lib) is None
 
 
@@ -378,10 +377,22 @@ def pair_cmd(seq: int, uid: int, freq: int, sf: int, bw: int) -> bytes:
                         + bytes([sf, bw]))
 
 
-def pair_ack_message(lib, sender: bytes) -> ctypes.Array:
-    # v1 air TACK: "<tracker> &<gs>TACK"
-    msg = sender + b" &12345678TACK"
-    return ctypes.create_string_buffer(msg, 128)
+GS_UID = 0xD0F85E68   # the v2 fixture's ctx.uid
+
+
+def pair_ack_frame(sender_uid: int) -> bytes:
+    # v2 air PAIR_ACK: full frame [src=tracker][dst=GS][04][00]
+    return sender_uid.to_bytes(4, "little") + GS_UID.to_bytes(4, "little") \
+        + bytes([0x04, 0])
+
+
+def air_tx_frame(lib) -> bytes | None:
+    """Pop the queued EVENT_LORA_TX_AIR and return its frame bytes."""
+    ev = firmware_event(lib)
+    if ev is None or ev.type != EVENT_LORA_TX_AIR:
+        return None
+    pkt = ctypes.cast(ev.data, ctypes.POINTER(V2AirTx)).contents
+    return bytes(pkt.frame[:pkt.len])
 
 
 def test_pair_flow_and_blocked(v2) -> None:
@@ -394,10 +405,10 @@ def test_pair_flow_and_blocked(v2) -> None:
     lib.v2_usb_rx(ctx_ptr, f, len(f))
     frames = device_frames(lib)
     assert frames[0][0] == TYPE_RSP_OK
-    # the v1 air pair command was queued: "&<uid8>T<freq>,<sf>,<bw>"
-    ev = firmware_event(lib)
-    assert ev is not None and ev.type == EVENT_LORA_TX
-    assert ctypes.string_at(ev.data) == b"&ecceb7e8T434500000,9,4"
+    # the v2 air PAIR_CMD frame was queued
+    frame = air_tx_frame(lib)
+    assert frame == GS_UID.to_bytes(4, "little") + uid_bytes(uid_b) \
+        + bytes([0x03, 6]) + (434_500_000).to_bytes(4, "little") + bytes([9, 4])
     # v1 pending-config logic
     ctx = ctypes.cast(ctx_ptr, ctypes.POINTER(AppContext)).contents
     assert ctx.pendingFreq == 434_500_000 and ctx.pendingSF == 9 \
@@ -405,8 +416,8 @@ def test_pair_flow_and_blocked(v2) -> None:
 
     # ACK arrives on the discovery channel -> EVT_PAIR_STATUS ACKED,
     # GS applies the channel, uid marked paired
-    msg = pair_ack_message(lib, b"ecceb7e8")
-    lib.processLoRaRx(ctx_ptr, msg, len(msg))
+    msg = ctypes.create_string_buffer(pair_ack_frame(uid_b), 64)
+    lib.processLoRaRx(ctx_ptr, msg, 10)
     frames = device_frames(lib)
     assert frames[0][0] == TYPE_EVT and frames[0][2][0] == 0x03
     assert frames[0][2][1:5] == uid_bytes(uid_b)
@@ -449,18 +460,18 @@ def test_subscribe_auto_pair(v2) -> None:
     lib.v2_usb_rx(ctx_ptr, f, len(f))
     frames = device_frames(lib)
     assert frames[0][0] == TYPE_RSP_OK
-    ev = firmware_event(lib)
-    assert ev is not None and ev.type == EVENT_LORA_TX
-    assert ctypes.string_at(ev.data) == b"&ecceb7e8T434000000,9,4"
+    frame = air_tx_frame(lib)
+    assert frame == GS_UID.to_bytes(4, "little") + uid_bytes(uid_b) \
+        + bytes([0x03, 6]) + (434_000_000).to_bytes(4, "little") + bytes([9, 4])
 
     # simulate the ACK; then a second AUTO_PAIR subscribe must NOT re-issue
-    msg = pair_ack_message(lib, b"ecceb7e8")
-    lib.processLoRaRx(ctx_ptr, msg, len(msg))
+    msg = ctypes.create_string_buffer(pair_ack_frame(uid_b), 64)
+    lib.processLoRaRx(ctx_ptr, msg, 10)
     device_frames(lib)
     f = subs_cmd(3, 0x09, uid_b, 1)
     lib.v2_usb_rx(ctx_ptr, f, len(f))
     assert device_frames(lib)[0][0] == TYPE_RSP_OK
-    assert firmware_event(lib) is None   # no new pair command queued
+    assert air_tx_frame(lib) is None   # no new pair command queued
 
 
 def test_telemetry_and_offline_events(v2) -> None:
@@ -477,8 +488,9 @@ def test_telemetry_and_offline_events(v2) -> None:
     # telemetry from the subscribed uid -> EVT_TELEMETRY [uid][rssi][pkt19]
     pkt = bytes(19)
     pkt = pkt[:2] + (1).to_bytes(2, "little") + pkt[4:]  # time_s = 1
-    msg = ctypes.create_string_buffer(b"ecceb7e8 " + pkt, 128)
-    lib.processLoRaRx(ctx_ptr, msg, 9 + 19)
+    msg = ctypes.create_string_buffer(
+        uid_bytes(uid_b) + bytes([0x20, 19]) + pkt, 128)
+    lib.processLoRaRx(ctx_ptr, msg, 25)
     frames = device_frames(lib)
     assert frames[-1][0] == TYPE_EVT and frames[-1][2][0] == 0x04
     assert frames[-1][2][1:5] == uid_bytes(uid_b)
@@ -495,8 +507,9 @@ def test_telemetry_and_offline_events(v2) -> None:
     assert len(device_frames(lib)) == 0  # exactly once
 
     # new telemetry re-arms the watcher
-    msg = ctypes.create_string_buffer(b"ecceb7e8 " + bytes(19), 128)
-    lib.processLoRaRx(ctx_ptr, msg, 9 + 19)
+    msg = ctypes.create_string_buffer(
+        uid_bytes(uid_b) + bytes([0x20, 19]) + bytes(19), 128)
+    lib.processLoRaRx(ctx_ptr, msg, 25)
     device_frames(lib)
     lib.test_set_tick(100000 + 30000)
     lib.v2_poll(ctx_ptr)
@@ -504,8 +517,9 @@ def test_telemetry_and_offline_events(v2) -> None:
     assert frames[-1][0] == TYPE_EVT and frames[-1][2][0] == 0x07
 
     # telemetry from an unsubscribed uid is dropped
-    msg = ctypes.create_string_buffer(b"11111111 " + bytes(19), 128)
-    lib.processLoRaRx(ctx_ptr, msg, 9 + 19)
+    msg = ctypes.create_string_buffer(
+        (0x11111111).to_bytes(4, "little") + bytes([0x20, 19]) + bytes(19), 128)
+    lib.processLoRaRx(ctx_ptr, msg, 25)
     assert len(device_frames(lib)) == 0
 
 
@@ -524,24 +538,26 @@ def test_debug_mode_gates_dbg_frames(v2) -> None:
     device_frames(lib)
     lib.test_set_tick(5000)
 
-    # air RX with debug OFF: no DBG frames
-    msg = ctypes.create_string_buffer(b"ecceb7e8 &12345678Uecceb7e8", 128)
-    lib.processLoRaRx(ctx_ptr, msg, 28)
+    # air RX with debug OFF: no DBG frames (an INQ_REP frame from B)
+    msg = ctypes.create_string_buffer(
+        (0xECCEB7E8).to_bytes(4, "little") + GS_UID.to_bytes(4, "little")
+        + bytes([0x02, 0]), 64)
+    lib.processLoRaRx(ctx_ptr, msg, 10)
     assert len(device_frames(lib)) == 0
 
     # DEBUG_MODE 1 -> RSP_OK; air RX now streams DBG lines
     f = encode_frame(TYPE_CMD, 2, bytes([0x14, 1]))
     lib.v2_usb_rx(ctx_ptr, f, len(f))
     device_frames(lib)
-    lib.processLoRaRx(ctx_ptr, msg, 28)
+    lib.processLoRaRx(ctx_ptr, msg, 10)
     frames = device_frames(lib)
     dbg = [fr for fr in frames if fr[0] == 5]
-    assert len(dbg) == 1 and dbg[0][2] == b"RX len=28 rssi=-60\n"
+    assert len(dbg) == 1 and dbg[0][2] == b"RX len=10 rssi=-60\n"
     # DEBUG_MODE 0 -> silent again
     f = encode_frame(TYPE_CMD, 3, bytes([0x14, 0]))
     lib.v2_usb_rx(ctx_ptr, f, len(f))
     device_frames(lib)
-    lib.processLoRaRx(ctx_ptr, msg, 28)
+    lib.processLoRaRx(ctx_ptr, msg, 10)
     assert len(device_frames(lib)) == 0
 
 

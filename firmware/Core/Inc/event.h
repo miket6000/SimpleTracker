@@ -8,7 +8,6 @@
 typedef enum {
     EVENT_NONE,
     EVENT_GPS_UPDATE,
-    EVENT_LORA_TX,
     EVENT_LORA_TX_GPS,
     EVENT_LORA_RX,
     EVENT_LORA_TX_DONE,

@@ -11,8 +11,8 @@ import ctypes
 
 from fwtypes import Firmware
 
-EVENT_LORA_RX = 4
-EVENT_LORA_TX_DONE = 5
+EVENT_LORA_RX = 3
+EVENT_LORA_TX_DONE = 4
 MODE_GROUND_STATION = 2
 MODE_TRACKER = 1
 

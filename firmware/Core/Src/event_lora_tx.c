@@ -4,21 +4,9 @@
 #include "lora.h"
 #include "gps.h"
 #include "v2air.h"
+#include "v2proto.h"
 #include <string.h>
-
-char loraTxBuffer[LORA_MAX_MSG_LEN];
-
-void processLoRaTx(AppContext_t *context, char *loraTxPayload) {
-//  led_add_sequence(context->led, lora_tx_sequence);
-  // UID_STR_LENGTH includes the trailing NUL, so copy only the eight UID
-  // characters and terminate the buffer explicitly before appending.
-  memcpy(loraTxBuffer, context->uidStr, UID_STR_LENGTH - 1);
-  loraTxBuffer[UID_STR_LENGTH - 1] = ' ';
-  strcpy(&loraTxBuffer[UID_STR_LENGTH], loraTxPayload);
-  //if (LoRa_checkTransmit(context->lora) != LORA_STATUS_BUSY) {
-  LoRa_Transmit(context->lora, (uint8_t *)loraTxBuffer, strlen(loraTxBuffer));
-  //}
-}
+#include <stdlib.h>
 
 /* Phase 3.1: v2 binary air TX. Callers fill the buffer returned by
  * air_tx_immediate() (GS-initiated frames: INQ_REQ/PAIR_CMD/VOLT_REQ/
@@ -29,17 +17,23 @@ static V2AirTx_t airTxImmediate;
 V2AirTx_t *air_tx_immediate(void) { return &airTxImmediate; }
 
 void processLoRaTxAir(AppContext_t *context, V2AirTx_t *pkt) {
+  if (v2_debug_enabled()) {
+    char dbg[24];
+    const char p[] = "TX start ";
+    memcpy(dbg, p, sizeof(p) - 1);
+    itoa(pkt->len, dbg + sizeof(p) - 1, 10);
+    strcat(dbg + strlen(dbg), "\n");
+    v2_send_dbg(dbg);
+  }
   LoRa_Transmit(context->lora, pkt->frame, pkt->len);
 }
 
 void processLoRaGpsTx(AppContext_t *context, GpsPacket_t *packet) {
-  // Build binary frame: "<uid> " (9 bytes) + GPS_PACKET_SIZE (19 bytes)
-  uint8_t len = 0;
-  memcpy(&loraTxBuffer[0], context->uidStr, 8);
-  len += 8;
-  loraTxBuffer[len++] = ' ';
-  memcpy(&loraTxBuffer[len], packet, GPS_PACKET_SIZE);
-  len += GPS_PACKET_SIZE;
-  LoRa_Transmit(context->lora, (uint8_t *)loraTxBuffer, len);
+  // Phase 3.2: v2 air TELEMETRY, compact form (src only, spec §7.4/§7.5)
+  V2AirTx_t *t = air_tx_immediate();
+  t->len = (uint8_t)v2air_build(t->frame, context->uid, V2AIR_BROADCAST,
+                                V2AIR_TELEMETRY, (const uint8_t *)packet,
+                                GPS_PACKET_SIZE);
+  LoRa_Transmit(context->lora, t->frame, t->len);
 }
 

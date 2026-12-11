@@ -88,16 +88,6 @@ static uint32_t pair_started_ms;
 static bool disc_report_pending;
 
 /* Hex helpers for the v1-string air plane (UIDs travel as 8 ASCII chars). */
-uint32_t uid_from_hex8(const char *s);
-
-static void uid_to_hex8(uint32_t uid, char out[9]) {
-  const char hex[] = "0123456789abcdef";
-  for (int i = 7; i >= 0; i--) {
-    out[i] = hex[uid & 0xF];
-    uid >>= 4;
-  }
-  out[8] = '\0';
-}
 
 static void crc_byte(uint8_t b) {
   rx.crc ^= (uint16_t)b << 8;
@@ -343,18 +333,6 @@ static uint32_t le32(const uint8_t *p) {
        | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-/* Queue a v1-air payload through EVENT_LORA_TX (processLoRaTx prepends our
- * UID + space on transmission). Air stays v1 throughout Phase 2. */
-static void v2_air_tx(AppContext_t *ctx, const char *payload) {
-  static char txPayload[40];   // longest: "&<uid8>T<freq10>,<sf>,<bw>" = 25
-  strncpy(txPayload, payload, sizeof(txPayload) - 1);
-  txPayload[sizeof(txPayload) - 1] = '\0';
-  Event_t txEvent;
-  txEvent.type = EVENT_LORA_TX;
-  txEvent.data = txPayload;
-  eventQueue_push(txEvent);
-}
-
 /* Phase 3.1: queue a v2 binary air frame through EVENT_LORA_TX_AIR. */
 static void v2_air_send(AppContext_t *ctx, uint32_t dst, uint8_t type,
                         const uint8_t *payload, uint8_t len) {
@@ -378,9 +356,6 @@ void v2_send_rsp_err_detail(uint16_t seq, uint8_t code, const char *detail) {
   v2_flush();
 }
 
-/* Unsigned decimal formatter (v1 air payload; u32 max = 10 digits). */
-static uint8_t lt_utoa(uint32_t v, char *out);
-
 /* Start the v1 air pair handshake: store the pending config (v1 logic)
  * and queue "&<uid8>T<freq>,<sf>,<bw>". Returns false on invalid args. */
 static bool start_pair(AppContext_t *ctx, uint32_t uid, uint32_t freq,
@@ -393,34 +368,17 @@ static bool start_pair(AppContext_t *ctx, uint32_t uid, uint32_t freq,
   ctx->pendingSF = sf;
   ctx->pendingBW = bw;
 
-  char air[32];
-  air[0] = '&';
-  uid_to_hex8(uid, &air[1]);
-  air[9] = 'T';
-  char *p = &air[10];
-  // "<freq>,<sf>,<bw>" decimal, v1 air format
-  p += lt_utoa(freq, p);
-  *p++ = ',';
-  p += lt_utoa(sf, p);
-  *p++ = ',';
-  p += lt_utoa(bw, p);
-  *p = '\0';
-  v2_air_tx(ctx, air);
+  // v2 air PAIR_CMD: [freq u32][sf u8][bw u8] (spec §7.5)
+  uint8_t air[6];
+  put_u32le(air, freq);
+  air[4] = sf;
+  air[5] = bw;
+  v2_air_send(ctx, uid, V2AIR_PAIR_CMD, air, 6);
 
   pair_in_flight = true;
   pair_target_uid = uid;
   pair_started_ms = HAL_GetTick();
   return true;
-}
-
-/* Unsigned decimal formatter (v1 air payload; u32 max = 10 digits). */
-static uint8_t lt_utoa(uint32_t v, char *out) {
-  char tmp[10];
-  uint8_t len = 0;
-  if (v == 0) tmp[len++] = '0';
-  while (v > 0) { tmp[len++] = (char)('0' + (v % 10)); v /= 10; }
-  for (uint8_t i = 0; i < len; i++) out[i] = tmp[len - 1 - i];
-  return len;
 }
 
 static V2SubRow *subs_find(uint32_t uid) {
@@ -653,6 +611,7 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
 
   case V2_OP_DISCOVER: {
     // args [window_ms u16 = 6000][max u8 = 10], both optional by LEN
+    // (6000 works with the 0-4000 ms slot cap - see spec §7.7)
     uint16_t window = 6000;
     uint8_t max = 10;
     if (len == 4) {
@@ -667,8 +626,8 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
       break;
     }
     discovery_start_ex(window, max);
-    // v1 air SCAN-equivalent: "&ffffffffU" broadcast (air stays v1 in 2.x)
-    v2_air_tx(ctx, "&ffffffffU");
+    // v2 air INQ_REQ broadcast (spec §7.5) - replaces the v1 SCAN payload
+    v2_air_send(ctx, V2AIR_BROADCAST, V2AIR_INQ_REQ, NULL, 0);
     disc_report_pending = true;
     v2_send_rsp_ok(seq, NULL, 0);
     break;
@@ -775,13 +734,8 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
       break;
     }
     uint32_t uid = le32(payload + 1);
-    char air[12];
-    air[0] = '&';
-    uid_to_hex8(uid, &air[1]);
-    air[9] = 'V';
-    air[10] = '\0';
     ctx->voltageReqUid = uid;
-    v2_air_tx(ctx, air);
+    v2_air_send(ctx, uid, V2AIR_VOLT_REQ, NULL, 0);
     v2_send_rsp_ok(seq, NULL, 0);
     break;
   }
@@ -796,20 +750,6 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
 /* ---------------------------------------------------------------------------
  * Air-layer hooks + periodic poll (Phase 2.3)
  * ------------------------------------------------------------------------ */
-
-uint32_t uid_from_hex8(const char *s) {
-  uint32_t v = 0;
-  for (int i = 0; i < 8; i++) {
-    char c = s[i];
-    uint32_t d;
-    if (c >= '0' && c <= '9') d = (uint32_t)(c - '0');
-    else if (c >= 'a' && c <= 'f') d = (uint32_t)(c - 'a' + 10);
-    else if (c >= 'A' && c <= 'F') d = (uint32_t)(c - 'A' + 10);
-    else return 0;
-    v = (v << 4) | d;
-  }
-  return v;
-}
 
 void v2_on_discovered(uint32_t uid, int8_t rssi) {
   uint8_t p[5];
@@ -830,9 +770,8 @@ void v2_on_voltage_reply(uint32_t uid, uint16_t mv, int8_t rssi) {
 /* Tracker's TACK arrived on the discovery channel (Phase 2.4): report
  * EVT_PAIR_STATUS and mark the uid paired. The v1 pending-config apply
  * (channel switch) happens in the air layer before this hook. */
-void v2_on_pair_ack(AppContext_t *ctx, const char *senderUid, int8_t rssi) {
+void v2_on_pair_ack(AppContext_t *ctx, uint32_t uid, int8_t rssi) {
   (void)ctx;
-  uint32_t uid = uid_from_hex8(senderUid);
   if (!pair_in_flight || uid != pair_target_uid) return;  // stale ACK
   pair_in_flight = false;
   paired_uid = uid;

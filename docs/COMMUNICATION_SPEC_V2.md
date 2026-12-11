@@ -414,9 +414,19 @@ for the respected duty-cycle budget on air.
 | Parameter | Value |
 |---|---|
 | Discovery window | 6 000 ms |
-| Response slot range | 0–5 000 ms in 500 ms slots (11 slots) |
+| Response slot range | 0–4 000 ms in 500 ms slots (9 slots) |
 | RX timeout | 5 000 ms |
 | TX complete budget | 1 500 ms |
+
+Timing notes (bench-measured 2026-12-12, amends the earlier "0–5 000 ms,
+unchanged from v1" row):
+* Window margin: request-TX (~0.55 s at SF9/BW62.5) + last slot + reply
+  airtime (~0.45 s) ≈ 5.0 s — the 6 s window keeps ~1 s of margin.
+* The response slot range is capped at 4 000 ms (was 5 000): a reply
+  scheduled at +5 000 ms fires on the same millisecond the tracker's own
+  5 000 ms RX window expires, and the SX1262 drops the SET_TX during the
+  RX-timeout transition — the reply never transmits (bench-verified: the
+  5000 ms slot failed 100% of the time, every slot <= 4500 succeeded).
 
 ---
 

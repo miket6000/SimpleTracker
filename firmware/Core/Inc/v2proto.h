@@ -118,10 +118,6 @@ void v2_send_evt(uint8_t ev, const uint8_t *data, uint16_t len);
 void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
                  const uint8_t *payload, uint16_t len);
 
-/* Hex helpers for the v1-string air plane (UIDs travel as 8 ASCII chars).
- * uid_from_hex8 returns 0 for a non-hex string. */
-uint32_t uid_from_hex8(const char *s);
-
 /* Pairing (spec §4.7): EVT_PAIR_STATUS ACKED/TIMEOUT; PAIR again for a
  * paired uid is BLOCKED (§4.7). Single paired-tracker model (v1: the GS
  * owns one dedicated channel). */
@@ -130,7 +126,7 @@ uint32_t uid_from_hex8(const char *s);
 /* Hooks called from the air layer (event_lora_rx.c, main-loop context). */
 void v2_on_discovered(uint32_t uid, int8_t rssi);
 void v2_on_voltage_reply(uint32_t uid, uint16_t mv, int8_t rssi);
-void v2_on_pair_ack(AppContext_t *ctx, const char *senderUid, int8_t rssi);
+void v2_on_pair_ack(AppContext_t *ctx, uint32_t uid, int8_t rssi);
 void v2_on_telemetry(uint32_t uid, const GpsPacket_t *pkt, int8_t rssi);
 
 /* Periodic work: closes finished DISCOVER windows (EVT_DISCOVERY_DONE).

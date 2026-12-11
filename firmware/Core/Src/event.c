@@ -38,9 +38,6 @@ void eventDispatcher(AppContext_t *appContext) {
             case EVENT_LORA_RX:
                 processLoRaRx(appContext, event.data, appContext->loraRxLen);
                 break;
-            case EVENT_LORA_TX:
-                processLoRaTx(appContext, event.data);
-                break;
             case EVENT_LORA_TX_AIR:
                 processLoRaTxAir(appContext, event.data);
                 break;

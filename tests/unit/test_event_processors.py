@@ -1,68 +1,81 @@
-"""Event processor tests: UID framing, discovery replies, GPS forwarding."""
+"""Event processor tests: v2 air frames (Phase 3.2), GPS forwarding."""
 
 from __future__ import annotations
 
 import ctypes
 
-from fwtypes import Firmware, GpsPacket
+from fwtypes import Firmware, GpsPacket, AppContext
 
-EVENT_LORA_TX = 2
-EVENT_LORA_TX_GPS = 3
+EVENT_LORA_TX_GPS = 2
+EVENT_LORA_TX_AIR = 6
+EVENT_LORA_RX = 3
 MODE_TRACKER = 1
+MODE_GROUND_STATION = 2
 
 NMEA = b"$GNGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47"
 
+GS = 0x12345678          # the test context's uid (uidStr "12345678")
+B = 0xECCEB7E8
 
-def test_lora_tx_prefixes_uid(firmware: Firmware) -> None:
+V2AIR_PAIR_ACK = 0x04
+V2AIR_TELEMETRY = 0x20
+V2AIR_INQ_REP = 0x02
+V2AIR_BROADCAST = 0xFFFFFFFF
+
+
+def air_frame(src: int, dst: int, t: int, payload: bytes = b"") -> bytes:
+    if t >= 0x20:
+        return src.to_bytes(4, "little") + bytes([t, len(payload)]) + payload
+    return (src.to_bytes(4, "little") + dst.to_bytes(4, "little")
+            + bytes([t, len(payload)]) + payload)
+
+
+def test_gps_tx_is_compact_telemetry_frame(firmware: Firmware) -> None:
     ctx, ctx_ptr = firmware.new_context()
-    firmware.lib.processLoRaTx(ctx_ptr, b"HELLO")
-    assert firmware.tx == b"12345678 HELLO"
+    ctx.uid = GS
+    pkt = GpsPacket(time_s=45319)
+    firmware.lib.processLoRaGpsTx(ctx_ptr, ctypes.byref(pkt))
+    data = firmware.tx
+    # compact: [src u32][type 0x20][len 19][19B packet]
+    assert data == GS.to_bytes(4, "little") + bytes([V2AIR_TELEMETRY, 19]) \
+        + bytes(GpsPacket(time_s=45319))
 
 
-def test_binary_gps_tx_is_uid_space_packet(firmware: Firmware) -> None:
+def test_inq_rep_collected_during_discovery(firmware: Firmware) -> None:
     ctx, ctx_ptr = firmware.new_context()
-    packet = GpsPacket(time_s=45319, latitude=480703800, longitude=113100000, flags=1)
-    firmware.lib.processLoRaGpsTx(ctx_ptr, ctypes.byref(packet))
-    expected = b"12345678 " + bytes(packet)
-    assert firmware.tx == expected
-
-
-def test_discovery_uid_request_collects_response(firmware: Firmware) -> None:
-    ctx, ctx_ptr = firmware.new_context()
+    ctx.uid = GS
     firmware.lib.discovery_start()
-    message = firmware.rx_message(sender=b"aaaaaaaa", dest=b"12345678", command=b"U")
 
-    firmware.lib.processLoRaRx(ctx_ptr, message, len(message))
+    msg = ctypes.create_string_buffer(air_frame(B, GS, V2AIR_INQ_REP), 64)
+    firmware.lib.processLoRaRx(ctx_ptr, msg, 10)
     assert firmware.lib.discovery_get_count() == 1
 
-    buf = ctypes.create_string_buffer(64)
-    firmware.lib.discovery_get_results(buf, len(buf))
-    assert b"aaaaaaaa" in buf.value
 
-
-def test_addressed_command_for_other_uid_is_ignored(firmware: Firmware) -> None:
+def test_inq_rep_for_another_gs_is_ignored(firmware: Firmware) -> None:
     ctx, ctx_ptr = firmware.new_context()
+    ctx.uid = GS
     firmware.lib.discovery_start()
-    message = firmware.rx_message(sender=b"aaaaaaaa", dest=b"87654321", command=b"U")
 
-    firmware.lib.processLoRaRx(ctx_ptr, message, len(message))
+    # rep addressed to a different GS uid
+    msg = ctypes.create_string_buffer(
+        air_frame(B, 0x99999999, V2AIR_INQ_REP), 64)
+    firmware.lib.processLoRaRx(ctx_ptr, msg, 10)
     assert firmware.lib.discovery_get_count() == 0
 
 
-def test_binary_gps_rx_is_ignored_until_v2_events(firmware: Firmware) -> None:
-    """Phase 2.0: the v1 NMEA rebuild + lastLoraMessage store are gone; a
-    binary GPS packet is a no-op until Phase 2.3/2.4 stream EVT_TELEMETRY."""
+def test_telemetry_from_unsubscribed_uid_is_dropped(firmware: Firmware) -> None:
     ctx, ctx_ptr = firmware.new_context()
-    packet = GpsPacket(time_s=45319, latitude=480703800, longitude=113100000, flags=1)
-    message = ctypes.create_string_buffer(b"12345678 " + bytes(packet), 100)
-
-    firmware.lib.processLoRaRx(ctx_ptr, message, 9 + ctypes.sizeof(packet))
-    assert firmware.pop_event() is None  # no tx event, no crash
+    ctx.uid = GS
+    pkt = bytes(19)
+    msg = ctypes.create_string_buffer(air_frame(B, 0, V2AIR_TELEMETRY, pkt), 64)
+    firmware.lib.processLoRaRx(ctx_ptr, msg, 25)
+    assert firmware.lib.test_tx_length() == 0
 
 
 def test_gps_update_marks_fix_and_queues_every_second_packet(firmware: Firmware) -> None:
     ctx, ctx_ptr = firmware.new_context()
     ctx.mode = MODE_TRACKER
+    ctx.uid = GS
     sentence = ctypes.create_string_buffer(NMEA)
 
     firmware.lib.processGPSData(ctx_ptr, sentence)

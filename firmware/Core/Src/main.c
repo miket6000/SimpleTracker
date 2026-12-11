@@ -103,7 +103,13 @@ void lora_init(LoRa_t *hlora) {
   hlora->codingRate = setting('c')->value;
   hlora->txPower = setting('d')->value;
   hlora->preambleLength = setting('p')->value;
-  hlora->crcEnabled = 0;
+  // Phase 3.2: the SX1262 packet CRC is ON for the v2 air plane (spec §7.4).
+  // The radio-integrity fixes (event loss / SPI reentrancy / LDRO ordering)
+  // eliminated the systematic corruption class that motivated v1's CRC-off
+  // "weak packet recovery"; out-of-envelope cells are rejected instead
+  // (Phase 1.6/3.4). The linktest bench build keeps CRC off for
+  // self-consistency with its own tooling.
+  hlora->crcEnabled = 1;
 #endif
 
   hlora->nss_port = LORA_CS_GPIO_Port;

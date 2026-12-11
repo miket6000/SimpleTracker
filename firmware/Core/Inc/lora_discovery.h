@@ -26,13 +26,12 @@ void discovery_start_ex(uint32_t window_ms, uint8_t max);
 void discovery_cancel(void);
 
 /**
- * Add a discovered device response. Deduplicates by UID.
+ * Add a discovered device response (INQ_REP src, Phase 3.2 binary air).
+ * Deduplicates by UID.
  *
- * @param uid    Pointer to 8-char UID string (not null-terminated required)
- * @param rssi   RSSI of the received response
  * @return true if added (new device), false if duplicate or full
  */
-bool discovery_add_response(const char *uid, int16_t rssi);
+bool discovery_add_response(uint32_t uid, int16_t rssi);
 
 /**
  * Check if the discovery window has elapsed (or the max unique count was
@@ -53,17 +52,7 @@ bool discovery_is_active(void);
  * Access one collected row (for the v2 event stream).
  * @return true if row i exists
  */
-bool discovery_get_row(uint8_t i, char uidOut[DISCOVERY_UID_LEN + 1],
-                       int16_t *rssi);
-
-/**
- * Format all discovery results into a string for readback by the PC.
- * Format: "<count> <uid1>,<rssi1> <uid2>,<rssi2> ..."
- *
- * @param outBuffer  Buffer to write the formatted string into
- * @param maxLen     Size of the output buffer
- */
-void discovery_get_results(char *outBuffer, uint16_t maxLen);
+bool discovery_get_row(uint8_t i, uint32_t *uid, int16_t *rssi);
 
 /**
  * Get the number of responses collected so far.

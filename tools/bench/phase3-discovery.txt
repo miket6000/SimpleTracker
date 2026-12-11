@@ -1,0 +1,60 @@
+    DISCOVER run 1: FOUND (6.0s, done=True)
+    DISCOVER run 2: FOUND (6.0s, done=True)
+    DISCOVER run 3: MISS (6.0s, done=True)
+    DISCOVER run 4: FOUND (6.0s, done=True)
+    DISCOVER run 5: FOUND (6.0s, done=True)
+FAIL  DISCOVER x5 on air V2: 4/5 found B
+    EVT_PAIR_STATUS after 0.5s: status=0
+PASS  SUBSCRIBE AUTO_PAIR -> EVT_PAIR_STATUS ACKED
+PASS  RADIO_READ on the paired channel
+PASS  A responsive after B power loss
+PASS  DISCOVER still works after B power cycle (no wedge)
+phase3.2 bench: 4/5 checks passed; DISCOVER success 4/5
+    DISCOVER run 1: FOUND (7.0s, done=True)
+    DISCOVER run 2: FOUND (7.0s, done=True)
+    DISCOVER run 3: MISS (6.9s, done=True)
+    DISCOVER run 4: FOUND (6.9s, done=True)
+    DISCOVER run 5: FOUND (7.0s, done=True)
+FAIL  DISCOVER x5 on air V2: 4/5 found B
+    EVT_PAIR_STATUS after 0.4s: status=0
+PASS  SUBSCRIBE AUTO_PAIR -> EVT_PAIR_STATUS ACKED
+PASS  RADIO_READ on the paired channel
+PASS  A responsive after B power loss
+PASS  DISCOVER still works after B power cycle (no wedge)
+phase3.2 bench: 4/5 checks passed; DISCOVER success 4/5
+    DISCOVER run 1: FOUND (6.9s, done=True)
+    DISCOVER run 2: FOUND (7.0s, done=True)
+    DISCOVER run 3: MISS (7.0s, done=True)
+    DISCOVER run 4: MISS (7.0s, done=True)
+    DISCOVER run 5: FOUND (7.0s, done=True)
+FAIL  DISCOVER x5 on air V2: 3/5 found B
+    EVT_PAIR_STATUS after 7.9s: status=1
+FAIL  SUBSCRIBE AUTO_PAIR -> EVT_PAIR_STATUS ACKED
+PASS  RADIO_READ on the paired channel
+PASS  A responsive after B power loss
+FAIL  DISCOVER still works after B power cycle (no wedge)
+phase3.2 bench: 2/5 checks passed; DISCOVER success 3/5
+    DISCOVER run 1: FOUND (7.0s, done=True)
+    DISCOVER run 2: FOUND (7.0s, done=True)
+    DISCOVER run 3: MISS (7.0s, done=True)
+    DISCOVER run 4: MISS (6.9s, done=True)
+    DISCOVER run 5: FOUND (6.9s, done=True)
+FAIL  DISCOVER x5 on air V2: 3/5 found B
+    EVT_PAIR_STATUS after 0.4s: status=0
+PASS  SUBSCRIBE AUTO_PAIR -> EVT_PAIR_STATUS ACKED
+PASS  RADIO_READ on the paired channel
+PASS  A responsive after B power loss
+PASS  DISCOVER still works after B power cycle (no wedge)
+phase3.2 bench: 4/5 checks passed; DISCOVER success 3/5
+    DISCOVER run 1: FOUND (6.9s, done=True)
+    DISCOVER run 2: FOUND (7.0s, done=True)
+    DISCOVER run 3: FOUND (7.0s, done=True)
+    DISCOVER run 4: FOUND (7.0s, done=True)
+    DISCOVER run 5: FOUND (7.0s, done=True)
+PASS  DISCOVER x5 on air V2: 5/5 found B
+    EVT_PAIR_STATUS after 0.5s: status=0
+PASS  SUBSCRIBE AUTO_PAIR -> EVT_PAIR_STATUS ACKED
+PASS  RADIO_READ on the paired channel
+PASS  A responsive after B power loss
+PASS  DISCOVER still works after B power cycle (no wedge)
+phase3.2 bench: 5/5 checks passed; DISCOVER success 5/5

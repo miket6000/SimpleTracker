@@ -449,7 +449,9 @@ void LoRa_IrqHandler(LoRa_t *l)
     }
     
     if (irq & IRQ_CRC_ERROR) {
-      buf = "CRC";
+      // Phase 3.2: with the packet CRC enabled, a CRC-failed packet raises
+      // this alongside RX_DONE; task_lora drops the packet on this event.
+      l->events |= LORA_EVENT_CRC_ERROR;
     }
 
     if (irq & IRQ_TIMEOUT)

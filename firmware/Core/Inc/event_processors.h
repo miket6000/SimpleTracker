@@ -8,7 +8,6 @@
 
 void processGPSData(AppContext_t *context, char *nmeaSentence);
 void processLoRaRx(AppContext_t *context, char *message, uint8_t len);
-void processLoRaTx(AppContext_t *context, char *message);
 void processLoRaTxAir(AppContext_t *context, V2AirTx_t *pkt);
 V2AirTx_t *air_tx_immediate(void);
 void processLoRaGpsTx(AppContext_t *context, GpsPacket_t *packet);

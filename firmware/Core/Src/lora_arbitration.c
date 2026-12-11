@@ -1,12 +1,13 @@
 #include "lora_arbitration.h"
 #include "event.h"
+#include "v2air.h"
 #include "stm32f0xx_hal.h"
 #include <string.h>
 #include <stdint.h>
 
-// Static buffer to hold the pending response payload
-static char lora_response_buffer[64];
-static uint16_t lora_response_length = 0;
+// Scheduled v2 air reply (INQ_REP / VOLT_REP): a complete frame copied at
+// schedule time, fired through EVENT_LORA_TX_AIR after the slot delay.
+static V2AirTx_t airTxScheduled;
 static uint32_t lora_response_target_time = 0;
 static bool lora_response_pending = false;
 
@@ -33,14 +34,13 @@ uint32_t lora_calculate_random_delay(void) {
 }
 
 void lora_schedule_delayed_response(uint8_t *responseData, uint16_t responseLength) {
-  if (!responseData || responseLength == 0 || responseLength > sizeof(lora_response_buffer)) {
+  if (!responseData || responseLength == 0 || responseLength > sizeof(airTxScheduled.frame)) {
     return;
   }
 
-  // Copy response data to the static buffer
-  memcpy(lora_response_buffer, responseData, responseLength);
-  lora_response_buffer[responseLength] = '\0';
-  lora_response_length = responseLength;
+  // Copy the complete v2 air frame
+  memcpy(airTxScheduled.frame, responseData, responseLength);
+  airTxScheduled.len = (uint8_t)responseLength;
 
   // Calculate random slot delay and set target time
   uint32_t delay = lora_calculate_random_delay();
@@ -52,22 +52,19 @@ void lora_process_delayed_response(void *parameter) {
   if (!lora_response_pending) return;
 
   if ((HAL_GetTick() - lora_response_target_time) < 0x80000000U) {
-    // Time has elapsed — push the response through the TX event pipeline
-    // so that processLoRaTx() prefixes our UID automatically
+    // Time has elapsed - transmit the scheduled air frame
     Event_t txEvent;
-    txEvent.type = EVENT_LORA_TX;
-    txEvent.data = lora_response_buffer;
+    txEvent.type = EVENT_LORA_TX_AIR;
+    txEvent.data = &airTxScheduled;
     eventQueue_push(txEvent);
 
     lora_response_pending = false;
-    lora_response_length = 0;
   }
 }
 
 #ifdef UNIT_TEST
 void unit_test_reset_arbitration(void) {
   lora_response_pending = false;
-  lora_response_length = 0;
   lora_response_target_time = 0;
   lora_prng_state = 0x12345678;
 }

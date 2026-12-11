@@ -8,7 +8,12 @@
 // Configuration for random slot delay
 // Note: LoRa packets can take up to 500ms to transmit, so slot width should be >= 500ms
 #define LORA_MIN_SLOT_DELAY_MS   0     // Minimum delay in milliseconds
-#define LORA_MAX_SLOT_DELAY_MS   5000  // Maximum delay in milliseconds (5 seconds for 9 devices)
+// Max slot must stay CLEAR of the tracker's own RX window expiry
+// (LORA_RX_TIMEOUT_MS = 5000): a reply scheduled at +5000 ms fires on the
+// same millisecond the SX1262's RX timeout transitions, and the SET_TX is
+// dropped - bench-verified: the 5000 ms slot never transmitted (TX start
+// without TX done, no RF out), every slot <= 4500 works (2026-12-12).
+#define LORA_MAX_SLOT_DELAY_MS   4000  // 9 x 500 ms slots
 #define LORA_SLOT_INTERVAL_MS    500   // Duration of each time slot in ms
 
 /**
