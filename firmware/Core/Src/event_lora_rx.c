@@ -3,6 +3,7 @@
 #include "lora_arbitration.h"
 #include "lora_discovery.h"
 #include "v2proto.h"
+#include "gps.h"
 #include <string.h>
 #include <stdlib.h>
 #include "lora.h"
@@ -106,7 +107,8 @@ void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
                 context->pendingFreq = 0;
                 LoRa_Receive(context->lora, LORA_RX_TIMEOUT_MS);
               }
-              // Phase 2.4 reports the ACK to the host as EVT_PAIR_STATUS.
+              // Phase 2.4: report the pair result to the USB host
+              v2_on_pair_ack(context, senderUid, context->rssi);
             } else {
               // Tracker received a T command — parse config and ACK
 
@@ -190,10 +192,16 @@ void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
           break;
       }
     }
+  } else if (len == 9 + GPS_PACKET_SIZE) {
+    // v1 air binary GPS frame: "<uid> <19-byte GpsPacket_t>".
+    // Phase 2.4: subscribed uids stream as EVT_TELEMETRY (unsubscribed
+    // traffic reports as EVT_LORA_RX in Phase 4).
+    GpsPacket_t packet;
+    memcpy(&packet, &loraMessage[9], GPS_PACKET_SIZE);
+    v2_on_telemetry(uid_from_hex8(loraMessage), &packet, context->rssi);
   } else {
-    // Non-command message (e.g. binary GPS telemetry from a tracker).
-    // Phase 2.0: the v1 NMEA repack + lastLoraMessage store are gone; the
-    // v2 USB plane streams these as EVT_TELEMETRY in Phase 2.3/2.4.
+    // Other non-command traffic: no handler (v2 streams recognised frames
+    // only; EVT_LORA_RX for the rest lands in Phase 4).
   }
 }
 

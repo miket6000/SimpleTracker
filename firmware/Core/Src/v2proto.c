@@ -74,6 +74,13 @@ void v2_set_helloed(void);
 /* Subscription table (spec §4.8) */
 static V2SubRow subs[V2_SUBS_MAX];
 
+/* Pairing state (single dedicated channel, v1 model) */
+static uint32_t paired_uid;
+static bool paired_valid;
+static bool pair_in_flight;
+static uint32_t pair_target_uid;
+static uint32_t pair_started_ms;
+
 /* DISCOVER bookkeeping: RSP_OK was queued, DONE event still owed */
 static bool disc_report_pending;
 
@@ -330,7 +337,7 @@ static uint32_t le32(const uint8_t *p) {
 /* Queue a v1-air payload through EVENT_LORA_TX (processLoRaTx prepends our
  * UID + space on transmission). Air stays v1 throughout Phase 2. */
 static void v2_air_tx(AppContext_t *ctx, const char *payload) {
-  static char txPayload[16];
+  static char txPayload[40];   // longest: "&<uid8>T<freq10>,<sf>,<bw>" = 25
   strncpy(txPayload, payload, sizeof(txPayload) - 1);
   txPayload[sizeof(txPayload) - 1] = '\0';
   Event_t txEvent;
@@ -350,6 +357,68 @@ void v2_send_rsp_err_detail(uint16_t seq, uint8_t code, const char *detail) {
   enqueue_frame(frame, flen);
   v2_flush();
 }
+
+/* Unsigned decimal formatter (v1 air payload; u32 max = 10 digits). */
+static uint8_t lt_utoa(uint32_t v, char *out);
+
+/* Start the v1 air pair handshake: store the pending config (v1 logic)
+ * and queue "&<uid8>T<freq>,<sf>,<bw>". Returns false on invalid args. */
+static bool start_pair(AppContext_t *ctx, uint32_t uid, uint32_t freq,
+                       uint8_t sf, uint8_t bw) {
+  if (uid == 0 || freq == 0 || sf < 5 || sf > 12 || bw > 6) return false;
+  if (!lora_envelope_ok(sf, bw)) return false;
+
+  // v1 pending-config logic: the GS applies these when the ACK arrives
+  ctx->pendingFreq = freq;
+  ctx->pendingSF = sf;
+  ctx->pendingBW = bw;
+
+  char air[32];
+  air[0] = '&';
+  uid_to_hex8(uid, &air[1]);
+  air[9] = 'T';
+  char *p = &air[10];
+  // "<freq>,<sf>,<bw>" decimal, v1 air format
+  p += lt_utoa(freq, p);
+  *p++ = ',';
+  p += lt_utoa(sf, p);
+  *p++ = ',';
+  p += lt_utoa(bw, p);
+  *p = '\0';
+  v2_air_tx(ctx, air);
+
+  pair_in_flight = true;
+  pair_target_uid = uid;
+  pair_started_ms = HAL_GetTick();
+  return true;
+}
+
+/* Unsigned decimal formatter (v1 air payload; u32 max = 10 digits). */
+static uint8_t lt_utoa(uint32_t v, char *out) {
+  char tmp[10];
+  uint8_t len = 0;
+  if (v == 0) tmp[len++] = '0';
+  while (v > 0) { tmp[len++] = (char)('0' + (v % 10)); v /= 10; }
+  for (uint8_t i = 0; i < len; i++) out[i] = tmp[len - 1 - i];
+  return len;
+}
+
+static V2SubRow *subs_find(uint32_t uid) {
+  for (uint8_t i = 0; i < V2_SUBS_MAX; i++) {
+    if (subs[i].used && subs[i].uid == uid) return &subs[i];
+  }
+  return NULL;
+}
+
+static void subs_mark_heard(uint32_t uid, uint32_t now) {
+  V2SubRow *row = subs_find(uid);
+  if (row) {
+    row->last_heard = now;
+    row->offline_sent = false;
+  }
+}
+
+static void emit_pair_status(uint32_t uid, uint8_t status, int8_t rssi);
 
 /* INFO / RADIO_READ payload from the settings table. 8 bytes for radio
  * prefix only, 16 for full INFO (spec §4.2/§4.4). */
@@ -513,14 +582,19 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
       v2_send_rsp_err_detail(seq, V2_ERR_BAD_ARG, "SUBS_FULL");
       break;
     }
-    // (AUTO_PAIR flag handling lands in Phase 2.4; stored either way.)
+    // AUTO_PAIR (spec §4.8 flag bit 0): skip re-issuing for an already
+    // paired uid; otherwise run the PAIR flow against the CURRENT GS
+    // settings as the target channel.
     row->uid = uid;
     row->flags = flags;
     row->used = true;
+    if ((flags & 0x01) && !(paired_valid && uid == paired_uid)) {
+      start_pair(ctx, uid, setting('f')->value, (uint8_t)setting('s')->value,
+                 (uint8_t)setting('b')->value);
+    }
     v2_send_rsp_ok(seq, NULL, 0);
     break;
   }
-
   case V2_OP_UNSUBSCRIBE: {
     if (len != 5) {
       v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
@@ -549,6 +623,28 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
     }
     out[0] = n;
     v2_send_rsp_ok(seq, out, (uint16_t)(1 + n * 5));
+    break;
+  }
+
+  case V2_OP_PAIR: {
+    // args [uid u32][freq u32][sf u8][bw u8] (payload = 1 + 10)
+    if (len != 11) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
+      break;
+    }
+    uint32_t uid = le32(payload + 1);
+    uint32_t freq = le32(payload + 5);
+    uint8_t sf = payload[9];
+    uint8_t bw = payload[10];
+    if (paired_valid && uid == paired_uid) {
+      v2_send_rsp_err(seq, V2_ERR_BLOCKED);   // already paired (spec §4.7)
+      break;
+    }
+    if (!start_pair(ctx, uid, freq, sf, bw)) {
+      v2_send_rsp_err(seq, V2_ERR_BAD_ARG);
+      break;
+    }
+    v2_send_rsp_ok(seq, NULL, 0);
     break;
   }
 
@@ -612,8 +708,85 @@ void v2_on_voltage_reply(uint32_t uid, uint16_t mv, int8_t rssi) {
   v2_send_evt(V2_EVT_VOLTAGE, p, 7);
 }
 
+/* Tracker's TACK arrived on the discovery channel (Phase 2.4): report
+ * EVT_PAIR_STATUS and mark the uid paired. The v1 pending-config apply
+ * (channel switch) happens in the air layer before this hook. */
+void v2_on_pair_ack(AppContext_t *ctx, const char *senderUid, int8_t rssi) {
+  (void)ctx;
+  uint32_t uid = uid_from_hex8(senderUid);
+  if (!pair_in_flight || uid != pair_target_uid) return;  // stale ACK
+  pair_in_flight = false;
+  paired_uid = uid;
+  paired_valid = true;
+  emit_pair_status(uid, 0, rssi);   // ACKED
+  subs_mark_heard(uid, HAL_GetTick());
+  V2SubRow *row = subs_find(uid);
+  if (row) row->paired = true;
+}
+
+void v2_on_telemetry(uint32_t uid, const GpsPacket_t *pkt, int8_t rssi) {
+  V2SubRow *row = subs_find(uid);
+  if (row == NULL) {
+    // EVT_LORA_RX for unsubscribed traffic is Phase 4; drop for now.
+    return;
+  }
+  uint32_t now = HAL_GetTick();
+  row->last_heard = now;
+  row->offline_sent = false;
+  uint8_t payload[1 + 4 + 1 + GPS_PACKET_SIZE];
+  payload[0] = V2_EVT_TELEMETRY;
+  put_u32le(&payload[1], uid);
+  payload[5] = (uint8_t)rssi;
+  memcpy(&payload[6], pkt, GPS_PACKET_SIZE);
+  uint8_t frame[10 + sizeof(payload)];
+  tx.evt_seq++;
+  uint16_t flen = build_frame(V2_TYPE_EVT, tx.evt_seq, payload,
+                              (uint16_t)sizeof(payload), frame);
+  enqueue_frame(frame, flen);
+  v2_flush();
+}
+
+static void emit_pair_status(uint32_t uid, uint8_t status, int8_t rssi) {
+  uint8_t payload[7] = { V2_EVT_PAIR_STATUS };
+  put_u32le(&payload[1], uid);
+  payload[5] = status;        // 0 = ACKED, 1 = TIMEOUT (spec §4.7)
+  payload[6] = (uint8_t)rssi; // meaningless for TIMEOUT; 0 = unknown
+  uint8_t frame[10 + 7];
+  tx.evt_seq++;
+  uint16_t flen = build_frame(V2_TYPE_EVT, tx.evt_seq, payload, 7, frame);
+  enqueue_frame(frame, flen);
+  v2_flush();
+}
+
 void v2_poll(AppContext_t *ctx) {
   (void)ctx;
+  // Pair timeout (spec: host watches ≤ 8 s)
+  if (pair_in_flight
+      && (HAL_GetTick() - pair_started_ms) >= V2_PAIR_TIMEOUT_MS) {
+    pair_in_flight = false;
+    emit_pair_status(pair_target_uid, 1, 0);   // TIMEOUT
+  }
+  // EVT_OFFLINE watcher (spec §6.1: subscribed uid unheard for 10 s)
+  for (uint8_t i = 0; i < V2_SUBS_MAX; i++) {
+    if (!subs[i].used || subs[i].last_heard == 0 || subs[i].offline_sent) {
+      continue;
+    }
+    uint32_t silence = HAL_GetTick() - subs[i].last_heard;
+    if (silence >= 10000U) {
+      subs[i].offline_sent = true;
+      uint8_t p[7] = { V2_EVT_OFFLINE };
+      put_u32le(&p[1], subs[i].uid);
+      uint16_t age = (uint16_t)(silence / 1000U);
+      p[5] = (uint8_t)(age & 0xFF);
+      p[6] = (uint8_t)(age >> 8);
+      uint8_t frame[10 + 7];
+      tx.evt_seq++;
+      uint16_t flen = build_frame(V2_TYPE_EVT, tx.evt_seq, p, 7, frame);
+      enqueue_frame(frame, flen);
+      v2_flush();
+    }
+  }
+  // DISCOVER window end
   if (disc_report_pending) {
     if (discovery_is_active()
         && (discovery_is_complete()
@@ -643,6 +816,8 @@ void v2_reset(void) {
   tx.flushed = 0;
   memset(subs, 0, sizeof(subs));
   disc_report_pending = false;
+  paired_valid = false;
+  pair_in_flight = false;
   // helloed / evt_seq intentionally preserved
 }
 

@@ -400,12 +400,16 @@ def main() -> None:
         fail(f"firmware binary not found: {args.bin} (build it with `just build`)")
 
     targets = targets_from_cdc()
-    if not targets:
-        # No CDC unit on the bus: every attached unit must be sitting in DFU
-        # mode (interrupted download, or a batch stopped mid-way).
-        targets = targets_from_dfu()
-        if targets:
-            log(f"no CDC units attached; {len(targets)} unit(s) currently in DFU mode")
+    # Units can also be stuck in DFU (interrupted download, silent V2-DFU
+    # frame) while OTHER units still enumerate as CDC - the recovery branch
+    # below only ran when no CDC units existed at all. Merge DFU targets
+    # whose USB path no CDC unit covers.
+    dfu_targets = targets_from_dfu()
+    cdc_paths = {t.device_path for t in targets}
+    extra_dfu = [t for t in dfu_targets if t.device_path not in cdc_paths]
+    if extra_dfu:
+        log(f"{len(extra_dfu)} unit(s) currently in DFU mode (no CDC node)")
+        targets += extra_dfu
     if not targets:
         fail(
             "no SimpleTracker unit(s) attached "

@@ -82,3 +82,52 @@ PASS  EVT_DISCOVERY_DONE count=1
 --> seq9 06  <-- 22 B (2 frames)
 PASS  DISCOVER_CANCEL -> DONE(partial) seen
 phase2.3 bench: 10/10 checks passed
+# REBOOT unit B via binary REBOOT op
+PASS  HELLO
+PASS  SUBSCRIBE AUTO_PAIR -> RSP_OK
+    EVT_PAIR_STATUS after 10.0s: uid=ecceb7e8 status=ACKED
+FAIL  EVT_PAIR_STATUS ACKED (<=8s)
+    RADIO_READ: freq=434000000 sf=9 bw=4
+PASS  RADIO_READ on dedicated channel
+# waiting ~14 s for the offline watcher...
+FAIL  EVT_OFFLINE exactly once (age>=10)
+PASS  A re-HELLOs after REBOOT
+PASS  fresh DISCOVER sees B again
+phase2.4 bench: 5/7 checks passed
+# REBOOT unit B via binary REBOOT op
+PASS  HELLO
+--> seq2 SUBSCRIBE  <-- 10 B
+PASS  SUBSCRIBE AUTO_PAIR -> RSP_OK
+FAIL  EVT_PAIR_STATUS ACKED (<=8s)
+    RADIO_READ: freq=434000000 sf=9 bw=4
+PASS  RADIO_READ on dedicated channel
+# waiting ~14 s for the offline watcher...
+FAIL  EVT_OFFLINE exactly once (age>=10)
+PASS  A re-HELLOs after REBOOT
+PASS  fresh DISCOVER sees B again
+phase2.4 bench: 5/7 checks passed
+# REBOOT unit B via binary REBOOT op
+PASS  HELLO
+--> seq2 SUBSCRIBE  <-- 10 B
+PASS  SUBSCRIBE AUTO_PAIR -> RSP_OK
+FAIL  EVT_PAIR_STATUS ACKED (<=8s)
+    RADIO_READ: freq=434000000 sf=9 bw=4
+PASS  RADIO_READ on dedicated channel
+# waiting ~14 s for the offline watcher...
+FAIL  EVT_OFFLINE exactly once (age>=10)
+PASS  A re-HELLOs after REBOOT
+PASS  fresh DISCOVER sees B again
+phase2.4 bench: 5/7 checks passed
+PASS  HELLO
+--> seq2 SUBSCRIBE  <-- 27 B
+    EVT_PAIR_STATUS after 0.5s: uid=ecceb7e8 status=ACKED
+PASS  SUBSCRIBE AUTO_PAIR -> RSP_OK
+PASS  EVT_PAIR_STATUS ACKED (<=8s)
+    RADIO_READ: freq=434000000 sf=9 bw=4
+PASS  RADIO_READ on dedicated channel
+# waiting ~14 s for the offline watcher...
+    EVT_OFFLINE uid=ecceb7e8 age=10s
+PASS  EVT_OFFLINE exactly once (age>=10)
+PASS  A re-HELLOs after REBOOT
+PASS  fresh DISCOVER sees B again
+phase2.4 bench: 7/7 checks passed
