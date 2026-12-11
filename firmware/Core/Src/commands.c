@@ -175,13 +175,19 @@ void pair(void *parameter) {
 }
 
 void set_config(void *parameter) {
+  // Phase 1.5 (v1 M3): guard missing label/value tokens instead of
+  // dereferencing NULL (crash) - reply NAK like other malformed input.
   char *label = cmd_get_param();
+  char *value_str = label ? cmd_get_param() : NULL;
+  if (!label || !label[0] || !value_str) {
+    print("NAK");
+    return;
+  }
   Setting *s = setting(label[0]);
   if (s != NULL) {
     // Phase 1.3: the flash filesystem is deleted - settings are volatile
     // (runtime-only). They fall back to the compiled defaults on boot.
-    uint32_t value = atoi(cmd_get_param());
-    s->value = value;
+    s->value = atoi(value_str);
     print("OK");
   } else {
     print("ERR"); // invalid label
@@ -190,6 +196,10 @@ void set_config(void *parameter) {
 
 void get_config(void *parameter) {
   char *label = cmd_get_param();
+  if (!label || !label[0]) {
+    print("NAK");
+    return;
+  }
   Setting *s = setting(label[0]);
   if (s != NULL) {
     char str_buf[10] = {0};

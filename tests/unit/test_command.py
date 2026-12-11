@@ -95,6 +95,24 @@ def test_set_and_get_config_round_trip(firmware: Firmware) -> None:
     assert "ERR" in firmware.printed
 
 
+def test_set_get_missing_tokens_reply_nak(firmware: Firmware) -> None:
+    """Phase 1.5 (v1 M3): missing/short tokens NAK instead of crashing."""
+    _register_parser(firmware)
+    firmware.add_command(
+        b"SET", ctypes.cast(firmware.lib.set_config, ctypes.c_void_p)
+    )
+    firmware.add_command(
+        b"GET", ctypes.cast(firmware.lib.get_config, ctypes.c_void_p)
+    )
+
+    firmware.lib.cmd_read_input(b"SET\n", 4)
+    assert "NAK" in firmware.printed
+    firmware.lib.cmd_read_input(b"SET f\n", 6)
+    assert "NAK" in firmware.printed
+    firmware.lib.cmd_read_input(b"GET\n", 4)
+    assert "NAK" in firmware.printed
+
+
 def test_dfu_command_replies_ok_and_requests_bootloader(firmware: Firmware) -> None:
     firmware.add_command(b"DFU", ctypes.cast(firmware.lib.dfu, ctypes.c_void_p))
 
