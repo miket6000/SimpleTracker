@@ -794,6 +794,18 @@ re-applied from `SUBS_READ`.
 
 ## Phase 7 — Cutover, spec consolidation, commit
 
+**Status: DONE (2026-12-13, commit `700ee51`; app commits `6289c39`,
+tags `protocol-v2-firmware` / `protocol-v2-app`).** The audit ledger with
+the CLOSED/OPEN mapping (H1–H3, M1–M5, L-items, Phase-6 gate findings
+B1/N1–N12) and the ship note live in `docs/V2_AUDIT.md`. Spec
+consolidation: `docs/COMMUNICATION_SPEC_V2.md` is the single live spec;
+`docs/COMMUNICATION_SPEC_v1.md` (renamed from `docs/COMMUNICATION_SPEC.md`)
+carries the SUPERSEDED banner; the drift-prone
+`firmware/COMMUNICATION_SPEC.md` duplicate is deleted; `README.md`'s boot
+default was corrected to SF9/BW125 (the actual compiled default — the plan's
+own "BW 62.5 kHz ✓ already applied" claim was wrong; `GET b == 4` on
+hardware) plus the on-air incompatibility warning.
+
 1. **Consolidate specs**: keep `docs/COMMUNICATION_SPEC_V2.md` as the single
    live spec; mark the v1 spec historical ("SUPERSEDED — the device speaks
    v2 only from the Phase-3 cutover; a v1 tracker and a v2 GS are
