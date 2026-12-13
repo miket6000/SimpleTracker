@@ -30,3 +30,37 @@ PASS  pre-HELLO INFO after reboot -> NOT_SUPPORTED (HELLO re-gated)
 PASS  HELLO after reboot
 PASS  INFO works after HELLO
 phase5 regression: 14/14 checks passed
+PASS  both units up after reboot
+PASS  DISCOVER sees B + DONE
+PASS  SUBSCRIBE AUTO_PAIR -> ACKED (<=8s, uid=B)
+PASS  RADIO_READ on the paired channel
+# steady-state watch (20 s)...
+    EVT_OFFLINE x1: [10]
+PASS  EVT_OFFLINE exactly once during steady state (uid=B)
+PASS  USB+liveness after steady state (air proof is the later VOLTAGE_REQ)
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  RADIO_CONFIG -> 868 MHz OK
+PASS  units still see each other on 868
+PASS  RADIO_CONFIG back to 434 OK
+PASS  REBOOT -> RSP_OK
+PASS  pre-HELLO INFO after reboot -> NOT_SUPPORTED (HELLO re-gated)
+PASS  HELLO after reboot
+PASS  INFO works after HELLO
+phase5 regression: 14/14 checks passed
+PASS  both units up after reboot
+PASS  DISCOVER sees B + DONE
+PASS  SUBSCRIBE AUTO_PAIR -> ACKED (<=8s, uid=B)
+PASS  RADIO_READ on the paired channel
+# steady-state watch (20 s)...
+    EVT_OFFLINE x0: []
+FAIL  EVT_OFFLINE exactly once during steady state (uid=B)
+PASS  USB+liveness after steady state (air proof is the later VOLTAGE_REQ)
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+PASS  RADIO_CONFIG -> 868 MHz OK
+PASS  units still see each other on 868
+PASS  RADIO_CONFIG back to 434 OK
+PASS  REBOOT -> RSP_OK
+PASS  pre-HELLO INFO after reboot -> NOT_SUPPORTED (HELLO re-gated)
+PASS  HELLO after reboot
+PASS  INFO works after HELLO
+phase5 regression: 13/14 checks passed
