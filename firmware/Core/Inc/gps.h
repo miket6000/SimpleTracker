@@ -59,6 +59,15 @@ void gps_write(uint8_t *data, uint8_t len);
 Buffer *gps_read();
 char *gps_get_field(char *nmeaSentence, uint8_t field);
 
+// Higher-dynamic GNSS receiver configuration: re-applies the LC86G Balloon
+// navigation profile ($PAIR080,3) over the GPS UART with spaced retries
+// after boot. Call periodically (task_gps); a no-op once attempts are done.
+void gps_config_poll(void);
+
+// Builds "$<body>*<checksum>\r\n" for the configured PAIR body into out.
+// Returns the byte count, or 0 if outSize is too small. Host-testable.
+uint16_t gps_build_pair_sentence(char *out, uint16_t outSize);
+
 #ifdef UNIT_TEST
 void unit_test_reset_gps(void);
 #endif

@@ -3,10 +3,22 @@
 #include <string.h>
 #include "usb.h"
 
+// GNSS config constants (see the Balloon-mode comment at gps_config_poll).
+#define GPS_CFG_PAIR_BODY         "PAIR080,3"   // balloon navigation mode
+#define GPS_CFG_FIRST_ATTEMPT_MS  2500U         // module boots ~1.5 s, then may
+                                                // ignore PAIR for a few seconds
+#define GPS_CFG_RETRY_SPACING_MS  2000U
+#define GPS_CFG_MAX_ATTEMPTS      3U
+
+static UART_HandleTypeDef *configUart = NULL;
+static uint8_t  cfgAttempts = 0;
+static uint32_t cfgNextMs = GPS_CFG_FIRST_ATTEMPT_MS;
+
 static uint8_t rx_char;
 static char bufferA[NMEA_SENTENCE_SIZE];
 static char bufferB[NMEA_SENTENCE_SIZE];
 uint8_t sentenceReady = 0;
+
 
 char *rxBuffer = bufferA;
 char *lastSentence = bufferB;
@@ -63,7 +75,86 @@ void gps_init(UART_HandleTypeDef *huart) {
   //It's vital to clear the OREF flag if there has been any chance that more than a single character has been received before we get to this point.
   __HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_OREF);
   HAL_UART_Receive_IT(huart, &rx_char, 1);
+  configUart = huart;
 }
+
+// ---------------------------------------------------------------------------
+// GNSS receiver configuration: higher-dynamic profile
+//
+// The LC86G ships in "Normal" navigation mode (PAIR080=0). Its position
+// damping loses tracking through boost, and it applies a 10 km altitude
+// ceiling (datasheet: Max. Altitude < 10,000 m). Balloon mode
+// ($PAIR080,3) weights vertical motion into the position solution — the
+// profile high-power rocketry has bench-verified to track boost on this
+// module family — and raises the ceiling to 80 km; the 500 m/s cap stays
+// (the module mutes output beyond either limit, COCOM compliance).
+//
+// PAIR settings live in the module's RTC RAM, so the profile is re-applied
+// at every boot (idempotent; deliberately NOT saved to module flash).
+// The module may ignore PAIR commands for a few seconds after power-up,
+// hence the spaced retries. Module replies ($PAIR001 ACK) arrive on the
+// same UART and are discarded by the NMEA parser.
+// ---------------------------------------------------------------------------
+
+uint16_t gps_build_pair_sentence(char *out, uint16_t outSize) {
+  static const char body[] = GPS_CFG_PAIR_BODY;
+  static const char HEX[] = "0123456789ABCDEF";
+  const uint16_t bodyLen = (uint16_t)(sizeof(body) - 1);
+  const uint16_t need = (uint16_t)(1 + bodyLen + 5);   // $body*hh\r\n
+  if (outSize < need) {
+    return 0;
+  }
+  uint8_t checksum = 0;
+  for (const char *p = body; *p; p++) {
+    checksum ^= (uint8_t)*p;
+  }
+  uint16_t pos = 0;
+  out[pos++] = '$';
+  for (const char *p = body; *p; p++) {
+    out[pos++] = *p;
+  }
+  out[pos++] = '*';
+  out[pos++] = HEX[(checksum >> 4) & 0x0F];
+  out[pos++] = HEX[checksum & 0x0F];
+  out[pos++] = '\r';
+  out[pos++] = '\n';
+  return pos;
+}
+
+// 14 bytes at 115200 ≈ 1.2 ms, polled: safe inside the main loop. On the
+// host the fake HAL captures the bytes; on target the TX is done with a
+// polled register write so the HAL UART TX module (≈400 B) is not pulled in.
+static void gps_uart_write(const uint8_t *data, uint16_t len) {
+#ifdef UNIT_TEST
+  HAL_UART_Transmit(configUart, data, len, 100);
+#else
+  for (uint16_t i = 0; i < len; i++) {
+    while (!(configUart->Instance->ISR & USART_ISR_TXE)) {
+    }
+    configUart->Instance->TDR = data[i];
+  }
+  while (!(configUart->Instance->ISR & USART_ISR_TC)) {
+  }
+#endif
+}
+
+void gps_config_poll(void) {
+  if (configUart == NULL || cfgAttempts >= GPS_CFG_MAX_ATTEMPTS) {
+    return;
+  }
+  uint32_t now = HAL_GetTick();
+  if (now < cfgNextMs) {
+    return;
+  }
+  char frame[24];
+  uint16_t len = gps_build_pair_sentence(frame, sizeof(frame));
+  if (len > 0) {
+    gps_uart_write((const uint8_t *)frame, len);
+  }
+  cfgAttempts++;
+  cfgNextMs = now + GPS_CFG_RETRY_SPACING_MS;
+}
+
 
 // Process one received character through the NMEA header/collection state machine.
 // If charcter is '\n' then a new NMEA sentence is starting so check the current on to see
@@ -135,6 +226,8 @@ void unit_test_reset_gps(void) {
   memset(bufferB, 0, sizeof(bufferB));
   rxBuffer = bufferA;
   lastSentence = bufferB;
+  cfgAttempts = 0;
+  cfgNextMs = GPS_CFG_FIRST_ATTEMPT_MS;
 }
 #endif
 

@@ -11,6 +11,7 @@
 #include "spi.h"
 #include "usart.h"
 #include "usb.h"
+#include "gps.h"
 
 UART_HandleTypeDef huart2;
 SPI_HandleTypeDef hspi1;
@@ -171,6 +172,10 @@ uint32_t test_get_lora_events(LoRa_t *lora) {
 
 /* Test control helpers exported to Python via ctypes. */
 void test_set_tick(uint32_t tick) { fake_tick = tick; }
+void test_gps_tx_reset(void);
+const char *test_gps_tx_buffer(void);
+uint16_t test_gps_tx_len(void);
+int test_gps_tx_count(void);
 void test_set_uid(uint32_t w0, uint32_t w1, uint32_t w2) {
   fake_uid[0] = w0; fake_uid[1] = w1; fake_uid[2] = w2;
 }
@@ -192,6 +197,7 @@ void test_reset_hal(void) {
   fake_rx_rssi = -60;
   fake_lora.events = (LoRaEvent_t)0;
   fake_led_sequence_calls = 0;
+  test_gps_tx_reset();
 }
 void test_set_rx_packet(const uint8_t *data, uint8_t len, int8_t rssi) {
   if (len > sizeof(fake_rx_packet)) len = sizeof(fake_rx_packet);
@@ -257,3 +263,34 @@ uint16_t test_cdc_read(char *out, uint16_t len) {
   fake_cdc_tx_len -= n;
   return n;
 }
+
+/* ---- fake GPS UART TX (gps.c config path) ------------------------------- */
+
+static uint8_t fake_gps_tx[256];
+static uint16_t fake_gps_tx_len = 0;
+static int fake_gps_tx_count = 0;
+
+/* Host-side gps_init: binds gps.c to the fake huart2 with no ctypes struct. */
+void test_gps_init(void) { gps_init(&huart2); }
+
+HAL_StatusTypeDef HAL_UART_Transmit(UART_HandleTypeDef *huart,
+                                    const uint8_t *pData, uint16_t size,
+                                    uint32_t timeout) {
+  (void)huart;
+  (void)timeout;
+  fake_gps_tx_count++;
+  if (fake_gps_tx_len + size <= sizeof(fake_gps_tx)) {
+    memcpy(fake_gps_tx + fake_gps_tx_len, pData, size);
+    fake_gps_tx_len += size;
+  }
+  return HAL_OK;
+}
+
+void test_gps_tx_reset(void) {
+  fake_gps_tx_len = 0;
+  fake_gps_tx_count = 0;
+}
+
+const char *test_gps_tx_buffer(void) { return (const char *)fake_gps_tx; }
+uint16_t test_gps_tx_len(void) { return fake_gps_tx_len; }
+int test_gps_tx_count(void) { return fake_gps_tx_count; }

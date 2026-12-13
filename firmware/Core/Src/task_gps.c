@@ -6,6 +6,7 @@ extern char *rxBuffer;
 extern char *lastSentence;
 
 void task_gps(void *param) {
+  gps_config_poll();   // re-assert the LC86G Balloon profile after boot
   if (sentenceReady) {
     sentenceReady = 0;
     char *tmp = lastSentence;

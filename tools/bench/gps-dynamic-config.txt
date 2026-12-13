@@ -1,0 +1,64 @@
+GPS receiver higher-dynamic configuration (LC86G Balloon mode) — 2026-12-14
+
+Determination
+-------------
+The tracker's GNSS module is a Quectel LC86G (hardware/GPS Tracker.kicad_sch;
+USART2, 115200 8N1, TX_RX — the MCU can configure the module over $PAIR
+commands). The firmware previously only received NMEA; the module ran its
+factory "Normal" navigation mode (PAIR080=0).
+
+Why Balloon mode ($PAIR080,3) is the right profile for a rocket on this
+chipset family (Quectel LC26G/LC76G/LC86G protocol spec, PAIR080):
+- Normal mode position damping loses tracking through boost. Empirically
+  bench-tested on this exact module by high-power rocketry (rocketryforum
+  "Hobby Grade GNSS Receiver Altitude and Speed Limits for High Performance
+  Rockets"): LC86G Normal mode = "all around terrible ... in terms of
+  tracking through boost"; with $PAIR080,3 the same module "tracks the
+  boost, and its limits are clean and independent: 500 m/s and 80 km on its
+  own estimates, enforced by muting all output".
+- Balloon mode is defined as "the vertical movement will have more effect
+  on the position calculation" — exactly the ascent profile; it also raises
+  the default 10 km altitude ceiling to 80 km (the 500 m/s cap stays; the
+  module mutes output beyond either limit — COCOM compliance).
+- Drone mode (PAIR080=5) is tuned for hovering/cruising multirotors, not
+  boost; not used.
+- Deliberately NOT changed: constellations (variant-dependent search-mode
+  sets and a module reboot), 2D-fix policy, static navigation (factory
+  off), elevation mask (5°), min-SNR (9). One validated change only.
+
+Firmware change (commit follows)
+--------------------------------
+- gps.c: gps_config_poll() sends "$PAIR080,3*2D\r\n" (checksum computed at
+  runtime by the host-testable gps_build_pair_sentence()) at 2.5 s after
+  boot and retries twice at 2 s spacing (the module may ignore PAIR for a
+  few seconds after power-up). The TX is a polled USART register write so
+  the ~400 B HAL UART TX module is NOT pulled in. The module's $PAIR001
+  ACKs arrive on the same UART and are discarded by the NMEA parser.
+- The profile is re-applied at every boot (PAIR settings live in the
+  module's RTC RAM; deliberately NOT saved to module flash, so a
+  PQTMSAVEPAR never locks a bad config in).
+- task_gps.c calls gps_config_poll() every 10 ms (no new task slot used).
+- Sizes: 30 964 text / 35 756 bin (+252 B), bss 4 528.
+
+Tests (host, tests/unit/test_gps_config.py)
+-------------------------------------------
+5 new tests: byte-exact sentence build + independent checksum check,
+short-buffer rejection, and the retry schedule (attempt 1 at 2500 ms,
+retries at 4500/6500, exactly 3 sends, unaffected by NMEA traffic).
+Suite: 77 passed.
+
+Bench (units d0f85e68 = port 1, ecceb7e8 = port 2)
+--------------------------------------------------
+- dfu_flash both units with the new image (31228 B download); CDC back and
+  UID probe OK.
+- Bench6 open leg: connect OPERATIONAL 33–34 ms, caps 0x000B on both.
+- phase5_regression.py: 14/14 (reboot, DISCOVER, SUBSCRIBE AUTO_PAIR ->
+  ACKED, RADIO_READ paired channel, EVT_OFFLINE x1, VOLTAGE_REQ,
+  RADIO_CONFIG 868 MHz round trip, REBOOT + HELLO re-gate).
+- NOTE: neither unit streams GPS NMEA to the MCU today (EVT_LOCAL_FIX probe
+  zero events, unchanged from before this change) — the bench units' GPS
+  modules are not producing output, so the balloon-mode effect on real
+  fixes is verified by the host tests + the community bench evidence, not
+  by a live fix on these units. The config is applied at every boot, so
+  any unit that gets its GPS hardware back picks the profile up
+  automatically.
