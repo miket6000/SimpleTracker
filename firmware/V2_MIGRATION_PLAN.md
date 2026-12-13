@@ -1,6 +1,11 @@
 # V2 Protocol Migration Plan
 
-Status: **Plan — not yet implemented.**
+Status: **IMPLEMENTED — Phases 0–7 complete (2026-12-13), tags
+`protocol-v2-firmware` / `protocol-v2-app`. The live wire spec is
+`docs/COMMUNICATION_SPEC_V2.md`; the findings ledger is `docs/V2_AUDIT.md`.
+Sections below retain their original planning wording (including
+estimates that proved wrong) — where reality diverged, the phase "Status:"
+lines and `docs/V2_AUDIT.md` are authoritative.
 
 Companion to `docs/COMMUNICATION_SPEC_V2.md` (the V2 wire spec). This document
 is the step-by-step implementation plan for both sides of the system:
@@ -94,12 +99,15 @@ Record every measurement in the commit message of the phase, e.g.
 v1 hard-codes `appContext.mode = MODE_GROUND_STATION` (`main.c:182`) because a
 unit charging over USB must never transmit (commit `402ae89` keeps that).
 
-* **v2.0**: kernel-of-difference is a single compile-time definition:
-  `-DAPP_BOOT_MODE=APP_BOOT_MODE_TRACKER` (Makefile default: `GROUND_STATION`).
-  `main.c` uses it for `appContext.mode`. Units flashed for bench/tracker duty
-  use the tracker value. No runtime cost (< 0 B diff).
-* **v2.1 (follow-up, not this plan)**: restore settings persistence (Phase 1
-  restores the filesystem) and honor `SET m 1` at boot **only when the unit is
+* **v2.0 (SUPERSEDED during implementation)**: the compile-time
+  `APP_BOOT_MODE` mechanism below was never built — every unit boots GS and
+  tracker mode is entered via the air pair flow (bench-proven, Phase 6.4).
+  The spec §8 `m` row documents the real behaviour: the settings table
+  advertises `DEFAULT_MODE = MODE_TRACKER` but
+  `appContext.mode = setting('m')` stays commented out.
+* **v2.1 (follow-up, not this plan)**: restore settings persistence (Phase
+  1.3 DELETED the filesystem rather than restoring it — persistence is a
+  v2.1 rebuild) and honor `SET m 1` at boot **only when the unit is
   not USB-powered** (defer to the existing anti-charging guard: `m` is read
   before USB enumeration starts, and a USB-vbus interrupt within the first
   500 ms forces GS mode).
@@ -637,7 +645,7 @@ packet + 5 B header.
 
 ## Phase 5 — Space trim: optional deep prune (raw ADC / raw UART)
 
-**Status: DONE (2026-12-13, commit `[phase5]`). DECISION: the deep prune is
+**Status: DONE (2026-12-13, commit `3ed483e`). DECISION: the deep prune is
 NOT pulled** — with bss 4 512 and ~1 948 B flash free after Phase 4, the
 Phase-3/4 end gates do not require the raw-ADC/raw-UART reserves
 (the plan designates them emergency reserves; the gate-accounting note
@@ -673,6 +681,14 @@ UART driver).
 ---
 
 ## Phase 6 — Ground-station app migration
+
+**Status: DONE (2026-12-13).** App commits `db134b1` (6.1 codec),
+`f8ccc06` (6.2/6.3 cutover), `a0dc6a8` (6.4 unplug latch),
+`3f6c385` (6.5 README), `d2b0cf7` (gate fixes: gap-L subscribe+render,
+N1/N2/N3/N7/N9), `6289c39` (Phase-7 follow-ups: N7 residual, N11 contract
+doc); tag `protocol-v2-app`. Exit gate ACCEPT WITH NOTES (one REJECT
+round on the gap-L closure first); bench transcript
+`tools/bench/phase64-app-cutover.txt`.
 
 **PLATFORM AMENDMENT (2026-12-13, rev 2):** the migration target is
 **`SimpleSuite/SimpleTrackerJava`** — the user shipped a full Java port
@@ -826,27 +842,6 @@ hardware) plus the on-air incompatibility warning.
    for multi-unit deployments — one GS unit at a time, all its trackers
    after.
 
-## Phase 7 — Cutover, spec consolidation, commit
-
-1. **Consolidate specs**: keep `COMMUNICATION_SPEC_V2.md` as the single live
-   spec; move `firmware/COMMUNICATION_SPEC.md` → `docs/COMMUNICATION_SPEC_v1.md`
-   marked "SUPERSEDED — historical"; delete `docs/COMMUNICATION_SPEC.md`
-   (the drift-prone divergent copy). Audit-check one last time that `README`
-   and `GPS_BINARY_PACKET.md` reflect v2 defaults (BW 62.5 kHz ✓ already
-   applied).
-2. **Commit the audit document** (H1–H3, M1–M5, L1–L8) with a `CLOSED/OPEN`
-   column mapping every finding to the phase that resolved it:
-   H1 ✓ Phase 0 (spec/README), H2 ✓ Phase 1.2, H3 ✓ Phase 4, M1 ✓ v2.1
-   (documented deferral), M2 ✓ Phase 1.3 (delete-path; reintroduce under the
-   settings-persist build), M3 ✓ Phase 1.5, M4 ✓ Phase 3.3 (framed NAK),
-   M5 ✓ Phase 4 (event ring + EVT_OVERFLOW), L-items noted inline.
-3. Tag `protocol-v2-firmware` (device) and `protocol-v2-app` (app repo).
-4. Ship note: units in the field (trackers) must be **reflashed**: a v1
-   tracker and a v2 GS are *incompatible on air* (v2 GS will not hear a v1
-   tracker). Include the bench procedure (Phases 0–4) as the flash script for
-   multi-unit deployments — one GS unit at a time, all its trackers after.
-
----
 
 ## Appendix — Risk ledger
 
@@ -856,7 +851,7 @@ hardware) plus the on-air incompatibility warning.
 | TinyUSB buffer race never seen in v1 (print ignored errors) | Phase 2 framer unit vectors + hardware hex-dump transcripts in review |
 | v1 behaviour unknowingly depended upon from the app (`lastRawRemote`-class hacks) | Phase 6.3 UI capture comparison vs pre-migration app |
 | Units in field: v1+v2 mixed fleets | Phase 7: cutover document; a v2 GS will not hear v1 trackers (v1 air parser deleted) |
-| Settings persistence deferred (v2.1) | Explicit NOT_SUPPORTED wiring + caps bit 0 = 2 so hosts adapt |
+| Settings persistence deferred (v2.1) | Explicit NOT_SUPPORTED wiring + caps bit 2 = 0 so hosts adapt |
 | Symbol-time envelope: SF/BW combos with Tsym ≥ 32.8 ms corrupt silently (bench-proven 2026-12-11); v1 settings persist, so a unit can park in a bad config | Phase 1.6 stopgap (v1, optional) / Phase 3.4 validation rule (V2, first-class); spec envelope appendix; Phase-5 matrix skips out-of-envelope cells |
 
 ## Appendix — file inventory (expected net diff)

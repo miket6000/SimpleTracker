@@ -222,7 +222,11 @@ host detects that it is talking to v2).
   * bit 0 `AUTO_PAIR` — if the UID is paired with a channel known to this GS or
     an outstanding pairing can be replayed, reuse it; otherwise it is exactly
     `PAIR` followed by telemetry events (host sees one op only).
-  * bit 1 `LOCAL_FIX_STREAM` — reserved (see §6.3), ignored by firmware v2.0.
+  * bit 1 `LOCAL_FIX_STREAM` — any row with bit 1 turns on the GS's own GPS
+    fix stream as `EVT_LOCAL_FIX` (§6.1). `SUBSCRIBE uid=0` with bit 1 is the
+    LOCAL_FIX_STREAM pseudo-row ("this device"): it never goes offline and
+    is invisible to `EVT_OFFLINE`. Implemented since caps bit 3
+    (`CAP_LOCAL_FIX_STREAM`) exists in v2.0; gate on the caps word.
   * bits 2–7 reserved/zero.
 * `RSP_OK` when the subscription table row is created (not when air handshake
   completes — flow of pair status is via `EVT_PAIR_STATUS`). `RSP_ERR` if
@@ -439,8 +443,10 @@ for the respected duty-cycle budget on air.
 
 Timing notes (bench-measured 2026-12-12, amends the earlier "0–5 000 ms,
 unchanged from v1" row):
-* Window margin: request-TX (~0.55 s at SF9/BW62.5) + last slot + reply
-  airtime (~0.45 s) ≈ 5.0 s — the 6 s window keeps ~1 s of margin.
+* Window margin: request-TX (~0.55 s at the SF9/BW125 default) + last slot
+  + reply airtime (~0.45 s) ≈ 5.0 s — the 6 s window keeps ~1 s of margin.
+  (At a BW62.5 sub-case the request TX alone is ~0.9 s; still inside the
+  window — the figure above is the default-channel budget.)
 * The response slot range is capped at 4 000 ms (was 5 000): a reply
   scheduled at +5 000 ms fires on the same millisecond the tracker's own
   5 000 ms RX window expires, and the SX1262 drops the SET_TX during the
@@ -457,18 +463,18 @@ Volatile in the basic build; persisted in the `SETTINGS_PERSIST` build.
 |---|---|---|
 | `f` | Frequency, Hz | 434 000 000 |
 | `s` | Spreading factor enum | 9 |
-| `b` | Bandwidth enum | 3 (62.5 kHz) |
+| `b` | Bandwidth enum | 4 (125 kHz) |
 | `c` | Coding rate enum | 1 (4/5) |
 | `d` | TX power, dBm | 22 |
 | `o` | Overcurrent, mA | 150 |
 | `p` | Preamble length, symbols | 8 |
-| `m` | Boot mode | 0 (ground station) — *reserved; firmware v2 boots GS and goes to tracker mode on air command only, matching shipped v1 behaviour. Bench/tracker units are flashed with `-DAPP_BOOT_MODE=APP_BOOT_MODE_TRACKER` (compile-time; see the migration plan "Boot mode policy").*
+| `m` | Boot mode | 1 (tracker) in the settings table — *but the device always boots ground-station mode: `appContext.mode = setting('m')` is commented out in `main.c`, so `m` is read-only state until settings persistence returns (v2.1). A unit switches to tracker mode via the air pair flow only. (There is no compile-time `APP_BOOT_MODE`; the migration plan's "Boot mode policy" section is superseded.)*
 
 ---
 
 ## 9. LoRa parameter enum (unchanged values from v1 §4)
 
-Bandwidth: `0`=7.8k, `1`=15.6k, `2`=31.25k, `3`=62.5k *(default)*, `4`=125k,
+Bandwidth: `0`=7.8k, `1`=15.6k, `2`=31.25k, `3`=62.5k, `4`=125k *(default)*,
 `5`=250k, `6`=500k. Spreading factor: 5–12. Coding rate: 1=4/5 … 4=4/8.
 TX power: −9…22 dBm.
 
@@ -506,7 +512,7 @@ Annotated (host log, one command in flight; `→` host Tx, `←` device Rx):
 
 ```
 → CMD  SEQ1  HELLO
-← RSP_OK SEQ1   fw 2.0, caps 0x000F, uid 1a2b3c4d
+← RSP_OK SEQ1   fw 2.0, caps 0x000B, uid 1a2b3c4d
 
 → CMD  SEQ2  DISCOVER window=6000 max=10
 ← RSP_OK SEQ2
@@ -546,8 +552,8 @@ and re-encoding must reproduce them byte-for-byte.
 # 1) HELLO cmd, SEQ=1                                        11 bytes
 A5 5A 02 01 01 00 01 00 00 EC 49
 
-# 2) HELLO rsp, SEQ=1  fw 2.0 caps 0x000F uid 1a2b3c4d       18 bytes
-A5 5A 02 02 01 00 08 00 02 00 0F 00 4D 3C 2B 1A 4C 58
+# 2) HELLO rsp, SEQ=1  fw 2.0 caps 0x000B uid 1a2b3c4d       18 bytes
+A5 5A 02 02 01 00 08 00 02 00 0B 00 4D 3C 2B 1A ED 5E
 
 # 3) INFO cmd, SEQ=2                                         11 bytes
 A5 5A 02 01 02 00 01 00 01 1F B7

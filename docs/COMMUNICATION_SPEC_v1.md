@@ -6,7 +6,10 @@
 > verbatim for the Phase-0/1 baseline transcripts (`tools/bench/
 > v1-baseline.txt`) and for archaeology only. Settings shown as
 > "persistent" reflect pre-Phase-1.3 firmware; settings have been
-> volatile since the v1 flash filesystem was removed.
+> volatile since the v1 flash filesystem was removed. The bandwidth
+> default values in this document are also unreliable — the compiled
+> default has been `DEFAULT_BW = LORA_BW_125` (b=4) since `22588f1`; do
+> not re-import the "62.5 kHz default" figures below.
 >
 # Ground Station USB Communication Specification
 
