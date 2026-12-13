@@ -381,8 +381,8 @@ VECTORS = {
         "A5 5A 02 01 01 00 01 00 00 EC 49"),
     "2 HELLO rsp SEQ=1": (
         encode_frame(TYPE_RSP_OK, 1,
-                     bytes.fromhex("02000F00") + int.to_bytes(0x1A2B3C4D, 4, "little")),
-        "A5 5A 02 02 01 00 08 00 02 00 0F 00 4D 3C 2B 1A 4C 58"),
+                     bytes.fromhex("02000B00") + int.to_bytes(0x1A2B3C4D, 4, "little")),
+        "A5 5A 02 02 01 00 08 00 02 00 0B 00 4D 3C 2B 1A ED 5E"),
     "3 INFO cmd SEQ=2": (
         encode_frame(TYPE_CMD, 2, bytes([0x01])),
         "A5 5A 02 01 02 00 01 00 01 1F B7"),

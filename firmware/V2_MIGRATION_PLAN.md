@@ -21,8 +21,9 @@ tracker units over USB:
   (see "Boot mode policy" below), on the bench or on its charger.
 
 The current firmware binary boots every unit as a ground station (audit M1),
-so unit B on the bench needs a compile-time boot-mode switch until settings
-persistence returns in Phase 1 (which makes `m` meaningful again).
+so unit B on the bench speaks the tracker role only via the air pair flow
+(shipped reality: no compile-time boot switch, settings persistence is a
+v2.1 rebuild — see the superseded "Boot mode policy" below).
 
 ---
 
@@ -435,7 +436,7 @@ Gate: cumulative ≤ 29 200.
    after reboot? No — B reboots into tracker boot on the discovery channel, so
    no more telemetry; then a fresh DISCOVER on A sees B again. Record which
    behaviour you observe; this is a known v1 edge and drives the v2.1
-   unpair/persistent-pair work item described in Appendix B of the V2 spec).
+   unpair/persistent-pair work item described in §7.1 of the V2 spec).
 
 Gate: cumulative ≤ 29 500.
 

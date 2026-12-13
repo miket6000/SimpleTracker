@@ -59,6 +59,7 @@ Blocking B1 and non-blocking N1–N9 were found by the Phase-6 gates
 | N10 — `uidBytes` throws on sub-8-char input | **OPEN (defer)** | Unreachable today (all uids come from `%08x` formatters); guard when a user-typed uid path appears |
 | N11 — session-executor contract hazard (`send()` blocks; sync calls from event listeners would deadlock) | **CLOSED** | App `6289c39`: the "never call from the session executor" contract is documented on `V2Session.send()`; wiring stays safe (events re-marshal to the provider executor) |
 | N12 — Windows unplug path unproven (PORT_DISCONNECTED reliability) | **OPEN (defer)** | The once-latch fix is platform-agnostic; validate on a Windows host post-tags |
+| P1 — unpair / persistent-pair semantics (spec §7.1 defers it to v2.1: what a pair means after a reboot of either side) | **OPEN (v2.1)** | Spec §7.1; the plan's Phase-2 edge-case note drives it (B reboots into tracker boot on the discovery channel → stale pair) |
 
 ## Spec consolidation (Phase 7.1)
 

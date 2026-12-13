@@ -1,6 +1,10 @@
-# SimpleTracker Communication Specification v2 (DRAFT)
+# SimpleTracker Communication Specification v2
 
-Status: **Draft for review — not yet implemented.**
+Status: **LIVE — implemented.** The firmware implements this spec from the
+Phase-2 (USB) and Phase-3 (air) cutovers; the ground-station app implements
+it from the Phase-6 cutover. Tags: `protocol-v2-firmware` /
+`protocol-v2-app`. Deviations and deferrals are recorded in
+`docs/V2_AUDIT.md`.
 
 This specification replaces the v1 "Ground Station USB Communication Specification"
 (and its implicit on-air message format) with a redesigned protocol covering both
