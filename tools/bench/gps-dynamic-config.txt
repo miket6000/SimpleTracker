@@ -84,3 +84,19 @@ high-power rocketry bench-verified to track boost on this module family
 beyond either limit). gps.c keeps this profile behind
 GPS_GNSS_PROFILE_QUECTEL=1 for that hardware, with the same poll/retry
 schedule.
+
+-------------------------------------------------------------------------------
+Live-fix confirmation (2026-12-14, units by a window)
+-------------------------------------------------------------------------------
+Both units have a 3D lock with 12 satellites in use:
+- A (d0f85e68, GS): EVT_LOCAL_FIX streams real fixes every 2 s
+  (lat −45.77045°, lon 170.58265°, alt 202–204 m, 12 sats).
+- B (ecceb7e8, TRACKER mode since the regression pair flow): confirmed
+  via the air path — A (subscribed, RSSI −30) decodes B's over-air
+  telemetry every ~2 s, each with a real fix (12 sats, alt ~199–202 m):
+  EVT_TELEMETRY uid=ecceb7e8 fix=GpsFix[hasFix=true, 12 sats].
+So the full chain — M10 (9600 baud, airborne <4g profile) → NMEA →
+19 B packet → LoRa air → EVT_TELEMETRY → Java GpsPacketCodec decode —
+works end-to-end with live fixes. Note: B does not emit EVT_LOCAL_FIX
+while in tracker mode (that path is GS-only); its GPS state shows up as
+over-air telemetry instead.
