@@ -160,8 +160,9 @@ def main() -> None:
                 break
         time.sleep(0.02)
     dt = time.time() - t0
-    check("SUBSCRIBE AUTO_PAIR -> ACKED (<=8s)",
-          len(pair) == 1 and pair[0][2][5] == 0 and dt <= 8.5)
+    check("SUBSCRIBE AUTO_PAIR -> ACKED (<=8s, uid=B)",
+          len(pair) == 1 and pair[0][2][5] == 0 and dt <= 8.5
+          and pair[0][2][1:5] == uidb(args.uid_b))
 
     fs = exchange(bytes([0x04]), 2.0)   # RADIO_READ
     ch = fs[0][2] if fs and fs[0][0] == TYPE_RSP_OK else b""
@@ -175,9 +176,11 @@ def main() -> None:
     n_off = len(off)
     log(f"    EVT_OFFLINE x{n_off}: "
         f"{[int.from_bytes(f[2][5:7], 'little') for f in off]}")
-    check("EVT_OFFLINE exactly once during steady state", n_off == 1)
+    check("EVT_OFFLINE exactly once during steady state (uid=B)",
+          n_off == 1 and off[0][2][1:5] == uidb(args.uid_b))
     fs = exchange(bytes([0x04]), 2.0)
-    check("link healthy after steady state", fs and fs[0][0] == TYPE_RSP_OK)
+    check("USB+liveness after steady state (air proof is the later VOLTAGE_REQ)",
+          fs and fs[0][0] == TYPE_RSP_OK)
 
     # 5. VOLTAGE_REQ
     fs = exchange(build_cmd("VOLTAGE_REQ", [args.uid_b]), 6.0, stop_evt=0x05)
@@ -213,6 +216,11 @@ def main() -> None:
         except Exception:
             pass
         time.sleep(0.5)
+    if ser is None:
+        log("FAIL  could not reopen the port after reboot")
+        results.append(("post-reboot reopen", False))
+        out.close()
+        sys.exit(1)
     seq[0] += 1
     ser.reset_input_buffer()
     ser.write(encode_frame(TYPE_CMD, seq[0], bytes([0x01])))   # INFO pre-HELLO

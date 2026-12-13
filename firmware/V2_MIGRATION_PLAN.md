@@ -6,7 +6,7 @@ Companion to `docs/COMMUNICATION_SPEC_V2.md` (the V2 wire spec). This document
 is the step-by-step implementation plan for both sides of the system:
 
 * **Firmware** (`SimpleTracker/firmware`, STM32F042G6 — 32 KB flash / 6 KB RAM)
-* **Java ground station** (`SimpleSuite/SimpleTrackerJava`)
+* **Ground-station app** (`SimpleSuite/SimpleTracker`, Flutter/Dart)
 
 Every hardware step ends with a **bench verification** using two physical
 tracker units over USB:
@@ -45,7 +45,7 @@ the per-step `arm-none-eabi-size` gate is the binding one.
 With the v1 flash filesystem deleted, the v1 linker region was widened to the
 full 32 K (commit `21db46d`) — the last-page info-page reservation belongs to
 the bench-BL layout only (`STM32F042G6Ux_FLASH_APP.ld`), and installing the BL
-later replaces the v1 image wholesale. **v1 headroom is now ~1.99 KB.**
+later replaces the v1 image wholesale. **v1 headroom is now ~1 948 B.**
 
 **Gate accounting note (2026-12-13):** the per-step gates in the
 Phase-1/2/3/4 sections (incl. Phase 4's flash ≤ 30 000 and the RAM/bss
@@ -123,7 +123,7 @@ Python 3 + `pyserial` reference codec for both planes, implemented directly from
   while debugging the firmware air path).
 * `--v1smoke`: helper that speaks the **v1 ASCII** protocol (`UID`, `C`, `SCAN`,
   `D`, `PAIR`, `R`, `L`, `V`, `I`) so pre-V2 phases can be verified without the
-  Java app.
+  app.
 
 **Verify:** `python3 tools/v2bench.py --self` passes (CRC + vectors).
 Gate: none (host-side).
@@ -638,7 +638,7 @@ packet + 5 B header.
 ## Phase 5 — Space trim: optional deep prune (raw ADC / raw UART)
 
 **Status: DONE (2026-12-13, commit `[phase5]`). DECISION: the deep prune is
-NOT pulled** — with bss 4 512 and ~1 980 B flash free after Phase 4, the
+NOT pulled** — with bss 4 512 and ~1 948 B flash free after Phase 4, the
 Phase-3/4 end gates do not require the raw-ADC/raw-UART reserves
 (the plan designates them emergency reserves; the gate-accounting note
 supersedes the ≤ 27 000/≤ 4 200 end-gate numbers, which were sized for the
@@ -675,7 +675,7 @@ UART driver).
 ## Phase 6 — Ground-station app migration
 
 **PLATFORM AMENDMENT (2026-12-13):** the plan's original Phase 6 was written
-against a hypothetical Java/Kotlin structure (`SimpleTrackerJava`,
+against a hypothetical Java/Kotlin structure (the app was assumed to be `SimpleTrackerJava`,
 `LineFramer.java`, `SerialCommandQueue`, gradle). The actual app is
 **Flutter/Dart** (`SimpleSuite/SimpleTracker`: `lib/services/
 serial_transport.dart`, `lib/logic/serial_command_queue.dart`,
@@ -701,70 +701,98 @@ narrowed to telemetry from a paired-but-unsubscribed uid; `FACTORY`/
 
 Replace, in the order given, so the code compiles after each step:
 
-### 6.1 Frame codec + CRC (pure-JVM, unit-testable without hardware)
+### 6.1 Frame codec + CRC (pure Dart, unit-testable without hardware)
 
-* `V2Codec` (Kotlin/Java): `decode(InputStream.int)`, state machine per §3;
-  `encode(cmd/op, payload)`; unit tests = spec Appendix A vectors (host-decode
-  direction + re-encode byte-equal).
-* Air `GpsPacket` POJO with the §10 decode; unit tests with known triangles
-  (reuse GPS_BINARY_PACKET.md sample bytes).
+* `lib/logic/v2_codec.dart`: `V2FrameDecoder` (streaming state machine per
+  spec §3: sync scan, LEN ≤ 128, CRC16-CCITT-FALSE over VER..payload end,
+  resync on error) and `V2FrameEncoder` (`encode(type, seq, payload)`).
+  Unit tests = spec Appendix A vectors byte-for-byte + re-encode
+  byte-equal (the same vectors `tools/v2bench.py --self` uses), plus
+  split-feed and corrupted-CRC-drop cases.
+* `GpsPacket` decode per §10 / `GPS_BINARY_PACKET.md` (19 B); unit tests
+  with the known triangle sentences the firmware tests use.
 
-**Verify:** `./gradlew :core:test` green.
+**Verify:** `flutter test test/v2_codec_test.dart` green (no hardware).
 
-### 6.2 Transport replace: delete `LineFramer` + `SerialCommandQueue`
+### 6.2 Transport/session replace
 
-* Delete `platform/LineFramer.java` (the 50 ms flush hack) and
-  `logic/SerialCommandQueue` (one-in-flight 5 s queue). Replace with:
-  * `V2Framer`: reads bytes off the serial `InputStream` in an executor thread,
-    emits `V2Frame` onto a `Flow<DispatcherQueue>`.
-  * `V2Session`: `send(cmd): CompletableFuture<Rsp>` keyed on SEQ, one-in-flight
-    guard, 5 s timeout, CONNECTED state machine per §5.4 (HELLO → OPERATIONAL;
-    every downstream op asserts OPERATIONAL).
-* Wiring: `SerialHandler` keeps `jSerialComm` open/close; everything above it
-  is new code.
+* Replace the v1 line framing + `lib/logic/serial_command_queue.dart`
+  (one-in-flight 5 s queue for ASCII commands) with:
+  * `V2Framer`: feeds raw serial bytes into `V2FrameDecoder` (the transport
+    platform code in `lib/services/serial_transport.dart` stays — verify it
+    asserts DTR, the classic silent-failure trap).
+  * `V2Session`: `send(opcode, payload) → Future<Rsp>` keyed on SEQ,
+    one-in-flight, 5 000 ms timeout, CONNECTED state machine per §5.4
+    (HELLO first — pre-HELLO ⇒ NOT_SUPPORTED(5) is the v2 detection;
+    every downstream op asserts OPERATIONAL; reconnect = HELLO again +
+    `SUBS_READ` for stale device-side rows).
 
-**Verify (A alone):** a tiny `tools/jtalk` CLI (`main`) drives `V2Session`:
-HELLO, INFO, RADIO_CONFIG, SUBS_READ. Recorded transcript.
+**Verify (A alone):** a small `tool/v2chat.dart` CLI drives `V2Session`:
+HELLO, INFO, RADIO_CONFIG, SUBS_READ; transcript recorded next to
+`tools/bench/`.
 
 ### 6.3 Event-driven `TrackerProvider`
 
-* Replace `trackingStepRemote`/`trackingStepLocal`/`discoveryPoll` timers with
-  event renders: `V2Frame.EVT → domain` mapping (TELEMETRY→`TrackerState` fix,
-  OFFLINE→`TrackerState.offline=true`, PAIR_STATUS→pairing state, VOLTAGE→
-  battery, DISCOVERED→discovered set, DISCOVERY_DONE→scan finished).
-* Rewrite `TrackerState` to be the single state-holder instead of the
-  `lastRawRemote` string; remove that hack.
-* `DiscoveredTracker`/`DetectedTracker` become simple records injected from the
-  event path; UI re-renders on the StateFlow, host UI throttle stays.
+* Replace the `R`/`D` polling timers in `lib/providers/tracker_provider.dart`
+  with event renders: `EVT_* → state` (TELEMETRY→fix, OFFLINE→stale row,
+  PAIR_STATUS→pairing state, VOLTAGE→battery, DISCOVERED/DISCOVERY_DONE→
+  scan set). `EVT_SEQ` is a device event counter, not a CMD SEQ; treat
+  `EVT_OVERFLOW` as a resync cue.
+* Remove the v1 raw-string state holder (`lastRawRemote` equivalent) — the
+  decoded frames become the single state source.
 
-**Verify (A + B, v2 firmware):** run the full app: open port → OPERATIONAL
-banner; hit discover → B pops up with RSSI; subscribe → fixes appear at ~1 Hz
-(`Δ` from telemetry), B power-off → tracker row dims/stale — compare behaviour
-against the pre-migration screen captures.
+**Verify (A + B, v2 firmware):** open port → OPERATIONAL; discover → B
+with RSSI; subscribe → EVT_TELEMETRY rows at the tracker cadence (§7.3
+~2 s when paired; the plan's earlier "~1 Hz" wording is superseded), B
+power-off → row goes stale via EVT_OFFLINE — compare against the
+pre-migration screen captures.
 
 ### 6.4 Pairing + voltage + config UI
 
-* PAIR flow → `EVT_PAIR_STATUS` tempo; AUTO_PAIR in SUBSCRIBE replaces the
-  manual "PAIR then poll until telemetry" sequence.
-* Voltage widget hooks `EVT_VOLTAGE` (requests VOLTAGE_REQ on an interval —
-  30 s, not 2 s).
-* Global config panel writes `SETTINGS_SET` + RADIO_CONFIG.
+* PAIR flow → `EVT_PAIR_STATUS`; `SUBSCRIBE AUTO_PAIR` replaces the manual
+  "PAIR then poll" sequence. `PAIR` on a paired uid ⇒ `BLOCKED(8)` — surface it.
+* Voltage widget hooks `EVT_VOLTAGE` (`VOLTAGE_REQ` on a 30 s interval —
+  it is an air round trip; give it its own timeout).
+* Config panel writes `SETTINGS_SET` + `RADIO_CONFIG`; persistence is
+  absent (caps bit 2 = 0): `SETTINGS_SAVE/RELOAD/FACTORY` ⇒ NOT_SUPPORTED —
+  hide or disable those controls.
 
-**Verify (A + B):** pair a fresh-rebooted B end to end from the UI; unplug the
-DTR drop-reconnect: unplug.single deliberate cable-unplug → app HELLOs again
-within ≤ 3 s; subscriptions reapplied from device table (`SUBS_READ`).
+**Verify (A + B):** pair a fresh-rebooted B end to end from the UI; a
+deliberate cable-unplug → app HELLOs again within ≤ 3 s; subscriptions
+re-applied from `SUBS_READ`.
 
 ### 6.5 Remove v1 remnants
 
-* Delete `GpsParser.java` and the rest of the NMEA parsing path kept alive by
-  `L`/GPS-sentence path (device no longer sends NMEA); keep the class only if
-  TS parser of user-supplied GPX files uses it (check `import` graph).
-* Delete `-D` serial flush workarounds from README; update `docs/README`
-  + protocol tables.
+* Delete the NMEA parse path (`lib/logic/gps_parser.dart`) **only if** the
+  GPX/import graph check confirms nothing else uses it (the device no
+  longer sends NMEA).
+* Update the app README/protocol tables; remove any `-D` flush workarounds.
 
-**Verify:** full regression matrix + `./gradlew clean build`.
+**Verify:** full regression matrix + `flutter analyze`/`flutter test` clean.
 
 ---
+
+## Phase 7 — Cutover, spec consolidation, commit
+
+1. **Consolidate specs**: keep `docs/COMMUNICATION_SPEC_V2.md` as the single
+   live spec; mark the v1 spec historical ("SUPERSEDED — the device speaks
+   v2 only from the Phase-3 cutover; a v1 tracker and a v2 GS are
+   incompatible on air") and delete the drift-prone duplicate copy.
+   Audit-check that `README` and `GPS_BINARY_PACKET.md` reflect v2
+   defaults (BW 62.5 kHz ✓ already applied).
+2. **Commit the audit document** (H1–H3, M1–M5, L1–L8) with a `CLOSED/OPEN`
+   column mapping every finding to the phase that resolved it:
+   H1 ✓ Phase 0 (spec/README), H2 ✓ Phase 1.2, H3 ✓ Phase 2.0/3.2 (device
+   emits no NMEA), M1 ✓ v2.1 (documented deferral), M2 ✓ Phase 1.3
+   (delete-path; reintroduce under the settings-persist build), M3 ✓
+   Phase 1.5 (+ Phase 2.5's v2 BAD_ARG paths), M4 ✓ Phase 3.3 (framed NAK),
+   M5 ✓ Phase 2.1/4 (event ring + EVT_OVERFLOW), L-items noted inline.
+3. Tag `protocol-v2-firmware` (device) and `protocol-v2-app` (app repo).
+4. Ship note: units in the field (trackers) must be **reflashed**: a v1
+   tracker and a v2 GS are *incompatible on air* (v2 GS will not hear a v1
+   tracker). Include the bench procedure (Phases 0–4) as the flash script
+   for multi-unit deployments — one GS unit at a time, all its trackers
+   after.
 
 ## Phase 7 — Cutover, spec consolidation, commit
 
@@ -780,7 +808,7 @@ within ≤ 3 s; subscriptions reapplied from device table (`SUBS_READ`).
    (documented deferral), M2 ✓ Phase 1.3 (delete-path; reintroduce under the
    settings-persist build), M3 ✓ Phase 1.5, M4 ✓ Phase 3.3 (framed NAK),
    M5 ✓ Phase 4 (event ring + EVT_OVERFLOW), L-items noted inline.
-3. Tag `protocol-v2-firmware` (device) and `protocol-v2-app` (Java).
+3. Tag `protocol-v2-firmware` (device) and `protocol-v2-app` (app repo).
 4. Ship note: units in the field (trackers) must be **reflashed**: a v1
    tracker and a v2 GS are *incompatible on air* (v2 GS will not hear a v1
    tracker). Include the bench procedure (Phases 0–4) as the flash script for
@@ -794,7 +822,7 @@ within ≤ 3 s; subscriptions reapplied from device table (`SUBS_READ`).
 |---|---|
 | Flash gate misses mid-Phase-2/3 | Emergency reserves: raw ADC (−1.0 KB), raw UART (−1.0 KB), DBG ASCII (−300 B), EVT_LORA_RX (−30 B) |
 | TinyUSB buffer race never seen in v1 (print ignored errors) | Phase 2 framer unit vectors + hardware hex-dump transcripts in review |
-| v1 BT behaviour unknowingly depended upon from Java (`lastRawRemote` hack) | Phase 6.3 UI capture comparison vs pre-migration app |
+| v1 behaviour unknowingly depended upon from the app (`lastRawRemote`-class hacks) | Phase 6.3 UI capture comparison vs pre-migration app |
 | Units in field: v1+v2 mixed fleets | Phase 7: cutover document; a v2 GS will not hear v1 trackers (v1 air parser deleted) |
 | Settings persistence deferred (v2.1) | Explicit NOT_SUPPORTED wiring + caps bit 0 = 2 so hosts adapt |
 | Symbol-time envelope: SF/BW combos with Tsym ≥ 32.8 ms corrupt silently (bench-proven 2026-12-11); v1 settings persist, so a unit can park in a bad config | Phase 1.6 stopgap (v1, optional) / Phase 3.4 validation rule (V2, first-class); spec envelope appendix; Phase-5 matrix skips out-of-envelope cells |
@@ -815,6 +843,6 @@ within ≤ 3 s; subscriptions reapplied from device table (`SUBS_READ`).
 | `firmware/Core/Inc/tusb_config.h` | TX buffer 64→256 (Phase 1.2) |
 | `firmware/Core/Inc/stm32f0xx_hal_conf.h` | drop HAL_PCD/ADC per phase |
 | `firmware/Makefile` | source list per phase |
-| `SimpleTrackerJava core` | Phase 6 as listed |
+| `SimpleSuite/SimpleTracker` (Flutter/Dart) | Phase 6 as remapped (platform amendment above) |
 | `tools/v2bench.py` (new) | Phase 0 |
 | `tools/bench/*` (new) | transcripts + rollback binaries |
