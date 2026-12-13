@@ -672,7 +672,32 @@ UART driver).
 
 ---
 
-## Phase 6 — Java ground-station migration (`SimpleSuite/SimpleTrackerJava`)
+## Phase 6 — Ground-station app migration
+
+**PLATFORM AMENDMENT (2026-12-13):** the plan's original Phase 6 was written
+against a hypothetical Java/Kotlin structure (`SimpleTrackerJava`,
+`LineFramer.java`, `SerialCommandQueue`, gradle). The actual app is
+**Flutter/Dart** (`SimpleSuite/SimpleTracker`: `lib/services/
+serial_transport.dart`, `lib/logic/serial_command_queue.dart`,
+`lib/providers/tracker_provider.dart`, `lib/logic/gps_parser.dart` for the
+NMEA path; `flutter_libserialport`/`usb_serial` transports). The Phase 6
+*intent* is unchanged — the step mapping is:
+
+| Plan step | Dart mapping |
+|---|---|
+| 6.1 frame codec + CRC (`V2Codec`, spec-vectors unit tests) | new `lib/logic/v2_codec.dart` (`decode` streaming state machine per §3, `encode(cmd)`), tests from spec Appendix A via the same vectors `tools/v2bench.py` uses |
+| 6.2 transport replace (delete LineFramer/SerialCommandQueue → V2Framer/V2Session) | replace `serial_command_queue.dart` + the v1 line-framing in `serial_transport.dart` with a `V2Session` (SEQ correlation, 5 s timeout, HELLO → OPERATIONAL state machine per §5.4); keep the platform transport |
+| 6.3 event-driven `TrackerProvider` | rewrite `tracker_provider.dart` to consume `EVT_*` frames (TELEMETRY/OFFLINE/PAIR_STATUS/VOLTAGE/DISCOVERED/DISCOVERY_DONE) instead of `R`-polling; drop the `lastRawRemote`-equivalent |
+| 6.4 pairing + voltage + config UI | PAIR flow via `EVT_PAIR_STATUS` (AUTO_PAIR in SUBSCRIBE), voltage via `EVT_VOLTAGE` on a 30 s `VOLTAGE_REQ` cadence, config panel → `SETTINGS_SET`/`RADIO_CONFIG` |
+| 6.5 remove v1 remnants | delete the NMEA parse path (`gps_parser.dart`) unless GPX import uses it; remove the v1 ASCII command tables |
+
+Host behaviours the app must tolerate (from the reference firmware):
+pre-HELLO non-HELLO opcodes answer `RSP_ERR NOT_SUPPORTED`; commands are
+processed one-at-a-time (never reordered); the TX queue may evict events
+under backpressure — `EVT_OVERFLOW` reports the count; `EVT_LORA_RX` is
+narrowed to telemetry from a paired-but-unsubscribed uid; `FACTORY`/
+`SETTINGS_SAVE`/`SETTINGS_RELOAD` answer `NOT_SUPPORTED` (caps bit 2 = 0);
+`EVT_LOCAL_FIX` is not advertised (caps bit 3 = 0).
 
 Replace, in the order given, so the code compiles after each step:
 
