@@ -1,0 +1,106 @@
+Phase 6.4 bench verification — Java app stack against v2 hardware (2026-12-13)
+
+Harness: /tmp/opencode/bench/Bench6.java — headless driver over the REAL
+desktop stack: JSerialCommTransport + GroundStationService + V2Session +
+V2FrameCodec/GpsPacketCodec (no mocks). Units on the CH335F hub:
+  d0f85e68 = hub port 1 (A, ground station), ecceb7e8 = hub port 2 (B).
+Both flashed with the EVT_LOCAL_FIX firmware (5435582), caps 0x000B.
+
+Leg 1 — open → OPERATIONAL (both units):
+  PASS connect OPERATIONAL :: uid=d0f85e68 caps=0xb in 34..48 ms
+  PASS connect OPERATIONAL :: uid=ecceb7e8 caps=0xb in 33..36 ms
+  INFO: freq=434000000 sf=9 bw=4 cr=1 pwr=22 vbat≈4050–4125 mV
+  (A boots mode=0 GS; B flips to mode=1 TRACKER by the pair flow below.)
+
+Leg 2 — DISCOVER → EVT_DISCOVERED + EVT_DISCOVERY_DONE:
+  PASS DISCOVER accepted (RSP in 1 ms)
+  EVT seq=5 DISCOVERED uid=ecceb7e8 rssi=-30
+  EVT seq=6 DISCOVERY_DONE count=1        (2 events in the 8 s window)
+
+Leg 3 — SUBSCRIBE AUTO_PAIR → EVT_PAIR_STATUS ACKED:
+  EVT seq=7 PAIR_STATUS uid=ecceb7e8 status=0 (ACKED)
+  B self-switches to MODE_TRACKER after its PAIR_ACK (INFO mode=1 on B),
+  per the pendingConfigSwitch path in event_lora_rx.c.
+
+Leg 4 — telemetry decode end-to-end (synthetic, GPS-free):
+  Neither unit streams NMEA on the bench right now (zero sentences: the
+  LOCAL_FIX_STREAM probe on both hosts produced no EVT_LOCAL_FIX in 15 s,
+  verified with both the Java stack and the proven pyserial tooling), and
+  the flashed images are release builds (no PING/GPSINJ hooks). The
+  telemetry path was therefore validated by air injection:
+    B: SEND_AIR (0x0C) dst=BROADCAST air_type=0x20, compact form
+       [src u32][0x20][len=19][synthetic 19 B GpsPacket: 12:34:56,
+       45°32.12345' 174°46.54321', alt 120 m, geoid 4.1, sats 9, hdop 1.2,
+       fix=1]
+    A: SUBSCRIBE ecceb7e8 flags=1 (row already paired → AUTO_PAIR skips)
+  EVT seq=9 TELEMETRY uid=ecceb7e8 rssi=-30
+      fix=GpsFix[hasFix=true, 2026-12-13T12:34:56Z, lat=45.53539,
+      lon=174.77572, alt=120.0, sats=9]
+  EVT seq=10 (second injection decoded identically)
+  → full path B usb→air TX, A air RX→row match→EVT_TELEMETRY→Java
+    GpsPacketCodec decode is byte-exact.
+
+Leg 5 — EVT_OFFLINE:
+  EVT seq=11 OFFLINE uid=ecceb7e8 age=10 — fired exactly 10 s after the
+  last heard frame; v2_on_telemetry refreshes row->last_heard, so the age
+  semantics are correct (telemetry keeps the row alive; silence times out).
+
+Leg 6 — cable unplug (hub port power cycle of A):
+  TRANSPORT onDone at t=12958 ms (single callback)
+  First run (pre-fix) exposed a defect: jSerialComm fires
+  LISTENING_EVENT_PORT_DISCONNECTED continuously after the device is gone
+  → onDone hot loop (~230 MB of callbacks in 30 s). Fixed in
+  JSerialCommTransport: the DISCONNECTED branch latches once
+  (AtomicBoolean), removes the listener, closes the port and nulls it;
+  re-armed on the next openPort. Post-fix run: exactly one onDone,
+  V2Session.markDisconnected() runs, no flood.
+  Re-connect after re-enumeration re-uses connect() (verified separately
+  on both units post-cycle: 34/33 ms).
+
+Defects found by this leg: 1 (onDone flood) — fixed in app repo.
+
+Sizes/timing: connect sequences 33–48 ms including HELLO+INFO+SUBS_READ
+(caps 0x000B both units).
+
+-------------------------------------------------------------------------------
+Phase 6 gate re-verification (B1 + N1/N2/N3/N7/N9) — 2026-12-13
+
+Gate review verdict was REJECT on B1: the app never subscribed the
+LOCAL_FIX_STREAM pseudo-row and never rendered EVT_LOCAL_FIX, so the map's
+local marker and the distance/bearing/elevation tiles were dead.
+
+Fixes (app repo):
+- B1: TrackerProvider.connect() now subscribes uid=0 flags=0x02 whenever
+  caps bit 3 (CAP_LOCAL_FIX_STREAM) is set; handleEvent renders the bare
+  GpsFix (EVT_LOCAL_FIX) via TelemetryTracker.setLocalFix; TelemetryTracker
+  surfaces a lone local fix (the model builds with remoteId == null when a
+  local fix exists — the map marker no longer needs a remote).
+- N1: malformed-frame error fires on the drops() DELTA only (the counter is
+  cumulative; the old >0 check spammed every batch after the first drop).
+- N2: selectRemoteUID(null) unsubscribes the PREVIOUS uid before nulling
+  the reference (uidBytes(null) NPE would wedge the state task); the event
+  render lambda is wrapped in try/catch so one bad event cannot kill it.
+- N3: EVT_TELEMETRY renders only for the selected/awaited uid — a stray
+  device-side row can no longer flip the single telemetry slot or "confirm"
+  an in-flight pair (provider test covers the unselected uid).
+- N7: connect() failure after HELLO (INFO/SUBS_READ) now marks the session
+  disconnected and closes the port instead of leaking it open.
+- N9: EVT_TELEMETRY (24 B after the ev byte) and EVT_LOCAL_FIX (19 B) length
+  guards — a wrong length is dropped, not silently decoded as "no fix".
+
+Unit tests: 32 green (2 new: localFixStreamsAndRendersIntoTelemetry,
+telemetryFromUnselectedUidDoesNotRender). Clean build core+desktop passes.
+
+Bench re-verification on hardware (provider leg, real desktop stack:
+TrackerProvider + GroundStationService + JSerialCommTransport, /dev/ttyACM0
+= d0f85e68):
+  PASS provider connect :: uid=d0f85e68 in 51 ms
+  PASS provider connect <= 3 s :: 51 ms
+  PASS uid=0 LOCAL_FIX_STREAM row subscribed :: > SUBSCRIBE uid=0
+       LOCAL_FIX_STREAM (OK)
+  PASS provider discover sees ecceb7e8 :: [ecceb7e8]
+(The first provider attempt "failed" on a harness artifact — two service
+instances over one already-open port; re-run with the provider sole owner
+passes. The local-fix STREAM itself still needs GPS sentences, which the
+bench units do not emit today; the wire path is proven by the device
+accepting the row and the unit tests covering the decode.)

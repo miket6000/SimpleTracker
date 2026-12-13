@@ -1,3 +1,9 @@
+> **Status: IMPLEMENTED (v2).** The tracker ships the 19 B `GpsPacket_t`
+> on air since the Phase-3 cutover (spec §7.4/§7.5, §10); the GS's own
+> fix also streams to the host as `EVT_LOCAL_FIX` (spec §6.1). The v1
+> raw-NMEA on-air format described below is the design rationale and is
+> **superseded** — NMEA never leaves the device in v2.
+>
 # GPS Binary Packet Design
 
 ## Motivation

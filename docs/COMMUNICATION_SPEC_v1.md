@@ -1,3 +1,13 @@
+> **SUPERSEDED — HISTORICAL DOCUMENT.** The device speaks the v2 binary
+> protocol only (USB from the Phase-2 cutover, air from the Phase-3
+> cutover); see `docs/COMMUNICATION_SPEC_V2.md`, the single live spec.
+> **A v1 tracker and a v2 ground station are incompatible on air** — the
+> v1 ASCII air protocol was deleted in Phase 3. This document is retained
+> verbatim for the Phase-0/1 baseline transcripts (`tools/bench/
+> v1-baseline.txt`) and for archaeology only. Settings shown as
+> "persistent" reflect pre-Phase-1.3 firmware; settings have been
+> volatile since the v1 flash filesystem was removed.
+>
 # Ground Station USB Communication Specification
 
 This document describes the USB serial protocol used by the PC application to communicate with a SimpleTracker module acting as a Ground Station. It is intended to be a complete reference for implementing the PC-side software.
