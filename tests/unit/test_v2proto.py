@@ -153,6 +153,18 @@ def test_dfu_boot_bench_extension(v2) -> None:
     assert lib.test_dfu_calls() == 1
 
 
+def test_unknown_opcode_gets_bad_opcode(v2) -> None:
+    """Phase 3.3 gate fix: all spec'd opcodes implemented -> an unknown
+    opcode is BAD_OPCODE(2) (spec §3.2), not NOT_SUPPORTED."""
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    f = encode_frame(TYPE_CMD, 2, bytes([0x77]))   # unassigned opcode
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    frames = device_frames(lib)
+    assert frames[0][0] == TYPE_RSP_ERR and frames[0][2][0] == 2
+
+
 def test_reconnect_without_hello_is_rejected_again(v2) -> None:
     lib, ctx_ptr = v2
     lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
@@ -606,3 +618,68 @@ def test_factory_and_persistence_stubs(v2) -> None:
         lib.v2_usb_rx(ctx_ptr, f, len(f))
         frames = device_frames(lib)
         assert frames[0][0] == TYPE_RSP_ERR and frames[0][2][0] == 5, hex(op)
+
+
+# ---- Gate-review blocking fixes -----------------------------------------
+
+def send_air_cmd(seq: int, dst: int, atype: int, payload: bytes = b"") -> bytes:
+    return encode_frame(TYPE_CMD, seq, bytes([0x0C]) + uid_bytes(dst)
+                        + bytes([atype]) + payload)
+
+
+def test_two_air_tx_commands_in_one_tick_both_transmit(v2) -> None:
+    """Blocking fix 1: the old single staging buffer lost the first of two
+    back-to-back air TX commands (both events pointed at one buffer)."""
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    # both commands in one 64-byte CDC read (legal per spec §2.1)
+    stream = send_air_cmd(2, 0x11111111, 0x01) + send_air_cmd(3, 0x22222222, 0x01)
+    lib.v2_usb_rx(ctx_ptr, stream, len(stream))
+    frames = [air_tx_frame(lib) for _ in range(2)]
+    assert all(f is not None for f in frames)
+    assert frames[0] == GS_UID.to_bytes(4, "little") \
+        + (0x11111111).to_bytes(4, "little") + bytes([0x01, 0])
+    assert frames[1] == GS_UID.to_bytes(4, "little") \
+        + (0x22222222).to_bytes(4, "little") + bytes([0x01, 0])
+
+
+def test_ring_backpressure_stays_frame_aligned(v2) -> None:
+    """Blocking fix 2: under host backpressure the eviction must keep the
+    USB stream frame-aligned (the old design compacted a partially flushed
+    remainder mid-frame - eviction then read garbage), report evictions
+    via EVT_OVERFLOW, and never evict frames already in the CDC FIFO."""
+    import time
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)  # drain the HELLO response
+
+    # Host not reading: total sink capacity is CDC FIFO 64 + tail 138 +
+    # ring 256 = 458 B. Queue ~736 B (16 x [RSP 11 B + EVT 35 B]) to force
+    # multiple evictions of queued events.
+    for i in range(16):
+        payload = bytes([i]) * 24
+        f = encode_frame(TYPE_CMD, 10 + i, bytes([0x01]))
+        lib.v2_usb_rx(ctx_ptr, f, len(f))
+        # queue an EVT directly through v2_send_evt (24-byte data)
+        lib.v2_send_evt(0x04, payload, 24)
+
+    # now drain the fake CDC completely, flushing as space frees
+    out = bytearray()
+    for _ in range(64):
+        chunk = (ctypes.c_char * 256)()
+        got = lib.test_cdc_read(chunk, 256)
+        out.extend(chunk[:got])
+        lib.v2_flush()
+
+    # everything that came out must decode with ZERO drops (frame-aligned)
+    dec = Decoder()
+    frames = dec.feed(bytes(out))
+    assert dec.drop_count == 0, f"stream corrupt: drop_count={dec.drop_count}"
+    evts = [f for f in frames if f[0] == TYPE_EVT]
+    overflows = [f for f in evts if f[2][0] == 0x08]
+    assert len(overflows) >= 1          # evictions were reported
+    # every EVT that survived carries the right event id and full payload
+    for f in evts:
+        if f[2][0] != 0x08:
+            assert f[2][0] == 0x04 and len(f[2]) == 25

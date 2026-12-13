@@ -558,3 +558,22 @@ phase3.4 floor cells: FAIL
     MAP: MAP n=200 clean=8 corrupt=0 mismatch=0 rssi=-33..-33 snr=8..8
     PASS: req=200 rx=200 loss=0.00% corrupt=0
 phase3.4 floor cells: PASS
+PASS  unit B is up and answers HELLO
+    B's radio answers DISCOVER (attempt 1)
+PASS  B's radio answers DISCOVER
+    [diag] B post-discover: dbg=['RX len=10 rssi=-30', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  PAIR B -> EVT_PAIR_STATUS ACKED (dedicated 434.5)
+    [diag] B post-pair: dbg=['RX len=16 rssi=-30', 'TX start 10 mode=3', 'TX done'] evt=[]
+    [diag] VOLTAGE_REQ raw frames: [(2, ''), (4, '05 e8 b7 ce ec e4 0f e2')]
+    EVT_VOLTAGE mv=4068
+PASS  VOLTAGE_REQ -> EVT_VOLTAGE plausible (3000..5000 mV)
+    [diag] B post-voltage: dbg=['RX len=10 rssi=-30', 'TX start 12 mode=3', 'TX done'] evt=[]
+PASS  DEBUG_MODE 1
+    NAK observed on attempt 1: NAK from ecceb7e8
+PASS  unknown air type 9 -> NAK from B observed (DBG)
+    [diag] B post-nak1: dbg=['RX len=10 rssi=-30', 'TX start 10 mode=3', 'TX done'] evt=[]
+PASS  malformed PAIR_CMD -> NAK observed
+    [diag] B-side DBG: []
+PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
+PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
+phase3.3 bench: 9/9 checks passed

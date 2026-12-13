@@ -193,15 +193,38 @@ void v2_usb_rx(AppContext_t *ctx, const uint8_t *data, uint32_t len) {
 
 #define V2_RING_SIZE 256
 
+/* Phase 4 (gate review fix): frame-granular TX queue.
+ *
+ * The queue only ever contains COMPLETE frames - a frame the CDC FIFO
+ * cannot fully accept has its un-accepted remainder moved to `tail` (and
+ * its accepted bytes are gone from our responsibility: the FIFO is a byte
+ * stream, so a frame split across FIFO writes reassembles correctly on
+ * the host). This keeps the ring frame-aligned at offset 0 at all times,
+ * which makes eviction sound: the oldest frame's TYPE/LEN are read at
+ * their true offsets, only whole frames are ever dropped, and only frames
+ * whose bytes have NOT been handed to the FIFO can be evicted. (The
+ * previous design compacted a partially flushed remainder to the ring
+ * front mid-frame - eviction then read garbage and could corrupt the USB
+ * stream exactly in the host-backpressure scenario EVT_OVERFLOW exists
+ * for.) */
 typedef struct {
   uint8_t  buf[V2_RING_SIZE];
-  uint16_t len;      // queued bytes
-  uint16_t flushed;  // bytes handed to the CDC FIFO
+  uint16_t len;      // queued bytes (always frame-aligned)
   uint16_t evt_seq;  // device event counter (EVT/DBG), wraps
   uint16_t dropped_events;  // events evicted since last EVT_OVERFLOW
+
+  uint8_t  tail[V2_MAX_PAYLOAD + 10];  // mid-flush frame remainder
+  uint16_t tail_len;      // bytes in tail (0 = none)
+  uint16_t tail_flushed;  // bytes of tail handed to the CDC FIFO
+  uint8_t  tail_is_evt;   // the tail frame is partially in the FIFO
 } V2Tx;
 
 static V2Tx tx;
+
+/* Oldest queued frame's total length (ring is frame-aligned at 0). */
+static uint16_t ring_front_len(void) {
+  return (uint16_t)(10 + (uint16_t)(tx.buf[6] | (tx.buf[7] << 8)));
+}
 
 /* Build one frame into out. Returns total frame length (8+payload+2). */
 static uint16_t build_frame(uint8_t type, uint16_t seq,
@@ -221,43 +244,78 @@ static uint16_t build_frame(uint8_t type, uint16_t seq,
   return (uint16_t)(10 + plen);
 }
 
-/* Drop the oldest queued frame if it is an event. Returns true if evicted. */
-static bool evict_oldest_event(void) {
+/* Evict the oldest QUEUED frame. Frames already handed to the CDC FIFO
+ * (the tail) are never evictable; the ring stays frame-aligned after
+ * eviction. allow_response: an incoming EVENT may evict the oldest
+ * RESPONSE when no queued event exists (documented deviation from spec
+ * §2.2 - an RSP_OK carries no data and the host's 5 s timeout re-syncs,
+ * while silently dropping an EVT would lose unrepeatable data). */
+static bool evict_oldest(bool allow_response) {
   if (tx.len == 0) return false;
-  // ring entries are frames; the oldest frame starts at offset 0, and its
-  // length prefix is... we store frames back-to-back, so walk: entry length
-  // is stored in the first frame's LEN field (bytes 6..7) + 10.
-  uint16_t flen = (uint16_t)(10 + (uint16_t)(tx.buf[6] | (tx.buf[7] << 8)));
-  if (tx.buf[3] != V2_TYPE_EVT) return false;  // never evict commands/responses
-  // shift the rest to the front
+  uint16_t flen = ring_front_len();
+  if (flen > tx.len) {
+    // defensive: ring alignment broken - drop everything rather than
+    // underflow (tx.len is unsigned)
+    tx.len = 0;
+    return true;
+  }
+  if (tx.buf[3] != V2_TYPE_EVT && !allow_response) return false;
+  // shift the rest to the front (whole frames: frame alignment kept)
   for (uint16_t i = flen; i < tx.len; i++) tx.buf[i - flen] = tx.buf[i];
   tx.len -= flen;
-  tx.flushed = 0;
-  tx.dropped_events++;
   return true;
 }
 
-/* Enqueue a frame; evicts oldest events (reporting EVT_OVERFLOW) if needed.
- * Returns true if queued. */
+/* Enqueue a frame; evicts oldest queued events (reporting EVT_OVERFLOW)
+ * if needed. Returns true if queued. Never evicts the mid-flush tail. */
 static bool enqueue_frame(const uint8_t *frame, uint16_t flen) {
-  while (tx.len + flen > V2_RING_SIZE) {
-    if (!evict_oldest_event()) {
-      return false;  // ring full of non-evictable frames; drop the new frame
+  // Evict until the new frame fits. Bounded: the ring holds at most
+  // V2_RING_SIZE/10 frames, so 32 evictions always settle it. (The
+  // EVT_OVERFLOW report is queued AFTER the eviction phase - queueing it
+  // inside the loop made tx.len GROW when the evicted frame was smaller
+  // than the 14 B report: unbounded loop, buffer overflow, and the
+  // randomised host-suite crashes/hang caught on 2026-12-13.)
+  for (uint8_t guard = 0; guard < 32 && tx.len + flen > V2_RING_SIZE;
+       guard++) {
+    if (!evict_oldest(frame[3] == V2_TYPE_EVT)) {
+      break;   // nothing queued is evictable; the tail is the last resort
     }
-    // report the eviction (spec §2.2): EVT_OVERFLOW [dropped u16][last seq u16]
-    uint8_t oframe[10 + 4];
-    uint8_t op[4] = {
+    tx.dropped_events++;   // one frame dropped per eviction (see spec note)
+  }
+  // last resort: with an incoming EVENT, a partially flushed tail frame is
+  // discarded (the host decoder resyncs on the truncated frame); a dropped
+  // RESPONSE never evicts anything and the new frame is dropped silently.
+  if (tx.len + flen > V2_RING_SIZE) {
+    if (frame[3] != V2_TYPE_EVT || tx.tail_len == 0) {
+      return false;
+    }
+    tx.tail_len = 0;
+    tx.tail_flushed = 0;
+    tx.dropped_events++;
+  }
+
+  // report the evictions (spec §2.2): EVT_OVERFLOW [dropped u16][last seq u16]
+  if (tx.dropped_events > 0) {
+    uint8_t oframe[10 + 5];
+    // EVT payload = [ev u8][data]: 0x08 = EVT_OVERFLOW, then
+    // [dropped_events u16][last_evt_seq u16] (spec §6.1)
+    uint8_t op[5] = {
+      V2_EVT_OVERFLOW,
       (uint8_t)(tx.dropped_events & 0xFF), (uint8_t)(tx.dropped_events >> 8),
       (uint8_t)(tx.evt_seq & 0xFF), (uint8_t)(tx.evt_seq >> 8)
     };
-    tx.dropped_events = 0;
-    uint16_t olen = build_frame(V2_TYPE_EVT, tx.evt_seq,
-                                op, 4, oframe);
+    // keep the count if even the overflow report itself does not fit -
+    // the next eviction reports the accumulated total
+    uint16_t olen = build_frame(V2_TYPE_EVT, tx.evt_seq, op, 5, oframe);
     if (tx.len + olen <= V2_RING_SIZE) {
       memcpy(&tx.buf[tx.len], oframe, olen);
       tx.len += olen;
+      tx.dropped_events = 0;
     }
-    // if even the overflow report does not fit, it is dropped silently
+  }
+
+  if (tx.len + flen > V2_RING_SIZE) {
+    return false;
   }
   memcpy(&tx.buf[tx.len], frame, flen);
   tx.len += flen;
@@ -265,27 +323,52 @@ static bool enqueue_frame(const uint8_t *frame, uint16_t flen) {
 }
 
 void v2_flush(void) {
-  while (tx.flushed < tx.len) {
-    uint32_t n = tud_cdc_write(tx.buf + tx.flushed, tx.len - tx.flushed);
+  uint8_t wrote = 0;
+  // 1. continue the mid-flush tail, if any
+  while (tx.tail_len > 0) {
+    uint32_t n = tud_cdc_write(tx.tail + tx.tail_flushed,
+                               tx.tail_len - tx.tail_flushed);
     if (n == 0) break;
-    tx.flushed += (uint16_t)n;
+    wrote = 1;
+    tx.tail_flushed += (uint16_t)n;
+    if (tx.tail_flushed == tx.tail_len) {
+      tx.tail_len = 0;
+      tx.tail_flushed = 0;
+    }
   }
+
+  // 2. flush whole queued frames (frame-aligned: eviction stays sound)
+  while (tx.tail_len == 0 && tx.len > 0) {
+    uint16_t flen = ring_front_len();
+    if (flen > tx.len) {
+      tx.len = 0;   // defensive: ring alignment broken; recover
+      break;
+    }
+    uint32_t n = tud_cdc_write(tx.buf, flen);
+    if (n == 0) break;
+    wrote = 1;
+    if (n >= flen) {
+      // whole frame accepted: consume it
+      for (uint16_t i = flen; i < tx.len; i++) tx.buf[i - flen] = tx.buf[i];
+      tx.len -= flen;
+    } else {
+      // partial accept: accepted bytes are in the FIFO (gone from our
+      // responsibility); move the remainder to the tail
+      memcpy(tx.tail, tx.buf + n, flen - n);
+      tx.tail_len = (uint16_t)(flen - n);
+      tx.tail_flushed = 0;
+      tx.tail_is_evt = (tx.buf[3] == V2_TYPE_EVT);
+      for (uint16_t i = flen; i < tx.len; i++) tx.buf[i - flen] = tx.buf[i];
+      tx.len -= flen;
+      break;   // the tail owns the wire until it drains
+    }
+  }
+
   // kick the endpoint: without this the frame waits in the TinyUSB FIFO
   // for the next write_flush anywhere in the firmware (found via the
   // REBOOT path, which resets before any other flush can run).
-  if (tx.flushed > 0) {
+  if (wrote) {
     tud_cdc_write_flush();
-  }
-  if (tx.flushed == tx.len) {
-    tx.len = 0;
-    tx.flushed = 0;
-  } else if (tx.flushed > 0) {
-    // compact the remainder to the front (overlapping: no memcpy)
-    for (uint16_t i = 0; i < tx.len - tx.flushed; i++) {
-      tx.buf[i] = tx.buf[tx.flushed + i];
-    }
-    tx.len -= tx.flushed;
-    tx.flushed = 0;
   }
 }
 
@@ -741,8 +824,9 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
   }
 
   default:
-    // known-but-unimplemented until this opcode's phase lands (2.2..2.5)
-    v2_send_rsp_err(seq, V2_ERR_NOT_SUPPORTED);
+    // every spec'd opcode is implemented (Phases 2.2-2.5, 3.3): an
+    // unknown opcode is now genuinely unknown (spec §3.2 code 2)
+    v2_send_rsp_err(seq, V2_ERR_BAD_OPCODE);
     break;
   }
 }
@@ -888,8 +972,7 @@ void v2_set_helloed(void) { helloed = true; }
 
 void v2_reset(void) {
   memset(&rx, 0, sizeof(rx));
-  tx.len = 0;
-  tx.flushed = 0;
+  memset(&tx, 0, sizeof(tx));
   memset(subs, 0, sizeof(subs));
   disc_report_pending = false;
   paired_valid = false;

@@ -123,7 +123,7 @@ after the response is reported via `EVT`s.
 | Code | Meaning |
 |---|---|
 | 1 | `BAD_LEN` — payload length wrong for the opcode |
-| 2 | `BAD_OPCODE` |
+| 2 | `BAD_OPCODE` — unknown opcode after HELLO (pre-HELLO any non-HELLO opcode is `NOT_SUPPORTED(5)`; as of Phase 3.3 every spec'd opcode is implemented, so unknown opcodes get `BAD_OPCODE`) |
 | 3 | `BAD_ARG` — argument value out of range / invalid UID |
 | 4 | `BUSY` — command already executing |
 | 5 | `NOT_SUPPORTED` — capability bit off (e.g. settings persistence) |
@@ -174,7 +174,8 @@ host detects that it is talking to v2).
 
 ### 4.4 `RADIO_READ` — 0x04
 
-* Args: none. `RSP_OK`: same layout as `INFO` radio prefix (0..8).
+* Args: none. `RSP_OK`: 8 bytes — the `INFO` radio prefix fields 0..7
+  (`[freq u32][sf u8][bw u8][cr u8][tx_power u8]`).
 
 ### 4.5 `DISCOVER` — 0x05  (replaces v1 `SCAN` + repeated `D`)
 
@@ -207,8 +208,10 @@ host detects that it is talking to v2).
 
 * On `ACKED` the GS switches radio to the given channel BEFORE the event
   (channel-first rule, §7.2) — the host must not re-issue `RADIO_CONFIG`.
-* Calling `PAIR` for a currently-subscribed UID that is already paired is
-  `RSP_ERR BLOCKED`.
+* Calling `PAIR` for a UID that is already paired is `RSP_ERR BLOCKED`
+  (implementation note: the check is on the paired state alone — pairing
+  is single-channel on this hardware, so a paired-but-unsubscribed UID is
+  blocked too).
 
 ### 4.8 `SUBSCRIBE` — 0x09  (the headline change; replaces 1 Hz `R` polling)
 
@@ -238,7 +241,9 @@ host detects that it is talking to v2).
 ### 4.11 `SEND_AIR` — 0x0C  (replaces v1 `T`)
 
 * Args: `[dst u32][air_type u8][air_payload up to 24 bytes][air_payload_pad as needed]`
-* `RSP_OK` when queued. The device builds the air frame of §6: `[our_uid][dst][air_type][len][payload]`.
+* `RSP_OK` when queued. The device builds the air frame of §7.4:
+  `[our_uid][dst][air_type][len][payload]` — for `air_type >= 0x20` the
+  compact form (dst omitted) is built, matching the §7.4 rule.
 * E.g. asking tracker `a1b2c3d4` for voltage:
   `SEND_AIR dst=a1b2c3d4, air_type=VOLT_REQ(5), payload=∅`.
 
@@ -264,8 +269,10 @@ host detects that it is talking to v2).
 
 ### 4.16 `REBOOT` — 0x12 / `FACTORY` — 0x13
 
-* `RSP_OK` is sent, TX ring is flushed, then reset (usually ~100 ms; `FACTORY`
-  also erases the settings page when persistence is compiled in).
+* `REBOOT`: `RSP_OK` is sent, the USB stack is pumped, then reset (~100 ms).
+* `FACTORY`: `RSP_ERR NOT_SUPPORTED` in the standard build (settings
+  persistence is not compiled in — Phase 1.3 decision, caps bit 2 = 0);
+  it erases the settings page only in a future `SETTINGS_PERSIST` build.
 
 ### 4.17 `DEBUG_MODE` — 0x14
 
@@ -322,7 +329,7 @@ Payload of an `EVT` frame is `[ev u8][data...]`.
 | `0x04` | `EVT_TELEMETRY` | `[uid u32][rssi i8][pkt 19B]` | Telemetry packet from any subscribed UID |
 | `0x05` | `EVT_VOLTAGE` | `[uid u32][mv u16][rssi i8]` | Response to `VOLTAGE_REQ` / air VOLT_REP |
 | `0x06` | `EVT_LORA_RX` | `[uid u32][rssi i8][len u8][payload]` | Any air frame from a *non-subscribed* UID that is not a REGISTERED message type |
-| `0x07` | `EVT_OFFLINE` | `[uid u32][age_s u16]` | A subscribed UID has not been heard for 10 s (matches LED "no tracker" criterion) |
+| `0x07` | `EVT_OFFLINE` | `[uid u32][age_s u16]` | A subscribed UID has not been heard for 10 s (matches LED "no tracker" criterion). A UID subscribed while unpowered/never heard only reports after its first contact or ~10 s of subscription silence, whichever the firmware observes first; the reference firmware starts the clock at subscription |
 | `0x08` | `EVT_OVERFLOW` | `[dropped_events u16][last_evt_seq u16]` | Events were evicted; monotonic event counter continuing after eviction |
 | `0x09` | `EVT_LOCAL_FIX` | `[pkt 19B]` | GS's own GPS fix; rate ≈ tracker cadence, emitted only if `caps` bit 3 and host turned it on |
 
@@ -383,7 +390,7 @@ compact frame (only for one-to-one tracker→GS flights, type ≥ 0x20):
 | type | Name | Src→Dst | Payload | Purpose |
 |---|---|---|---|---|
 | `0x01` | `INQ_REQ` | GS → broadcast | — | "Who is out there?" (replaces v1 `U` request) |
-| `0x02` | `INQ_REP` | tracker → GS | — | Reply to `INQ_REQ`; `src` *is* the UID (replaces v1 `U` reply) |
+| `0x02` | `INQ_REP` | tracker → GS | — | Reply to `INQ_REQ`; `src` *is* the UID (replaces v1 `U` reply). Implementation note: ANY unit not currently running a discovery window answers an `INQ_REQ` — this keeps two bench units able to discover each other and matches v1 behaviour |
 | `0x03` | `PAIR_CMD` | GS → tracker | `[freq u32][sf u8][bw u8]` | Command config switch (replaces v1 `T<freq>,<sf>,<bw>`) |
 | `0x04` | `PAIR_ACK` | tracker → GS | — | Acknowledge `PAIR_CMD` (replaces v1 `TACK`) |
 | `0x05` | `VOLT_REQ` | GS → tracker | — | Request battery voltage (replaces v1 `V` request) |
@@ -399,7 +406,7 @@ Using v1's ASCII air format vs v2 binary (same radio settings):
 |---|---|---|---|
 | INQ_REQ broadcast | 19 | 10 | ~47 % |
 | INQ_REP | 27 | 10 | ~63 % |
-| PAIR_CMD | 19+ | 15 | ~21 %+ |
+| PAIR_CMD | 19+ | 16 | ~16 %+ |
 | PAIR_ACK | 22 | 10 | ~55 % |
 | VOLT_REQ | 19 | 10 | ~47 % |
 | VOLT_REP | 22 | 12 | ~45 % |

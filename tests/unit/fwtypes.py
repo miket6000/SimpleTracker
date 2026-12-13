@@ -53,6 +53,7 @@ class AppContext(ctypes.Structure):
         ("pendingSF", ctypes.c_uint8),
         ("pendingBW", ctypes.c_uint8),
         ("pendingConfigSwitch", ctypes.c_bool),
+        ("voltageReqUid", ctypes.c_uint32),
     ]
 
 

@@ -8,13 +8,19 @@
 #include <string.h>
 #include <stdlib.h>
 
-/* Phase 3.1: v2 binary air TX. Callers fill the buffer returned by
- * air_tx_immediate() (GS-initiated frames: INQ_REQ/PAIR_CMD/VOLT_REQ/
- * SEND_AIR) and queue EVENT_LORA_TX_AIR with it. One writer per command
- * (the v2 dispatcher is one-in-flight). */
-static V2AirTx_t airTxImmediate;
+/* Phase 4 (gate review fix): per-slot staging. The event queue holds up
+ * to QUEUE_SIZE entries, so QUEUE_SIZE slots guarantee every queued
+ * EVENT_LORA_TX_AIR owns its buffer. A single shared staging buffer lost
+ * the first of two back-to-back air TX commands (both events pointed at
+ * the same memory). */
+static V2AirTx_t airTxBuffers[QUEUE_SIZE];
+static uint8_t airTxSlot;
 
-V2AirTx_t *air_tx_immediate(void) { return &airTxImmediate; }
+V2AirTx_t *air_tx_immediate(void) {
+  V2AirTx_t *t = &airTxBuffers[airTxSlot];
+  airTxSlot = (uint8_t)((airTxSlot + 1) % QUEUE_SIZE);
+  return t;
+}
 
 void processLoRaTxAir(AppContext_t *context, V2AirTx_t *pkt) {
   if (v2_debug_enabled()) {

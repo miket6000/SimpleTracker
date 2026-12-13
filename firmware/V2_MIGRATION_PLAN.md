@@ -47,6 +47,14 @@ full 32 K (commit `21db46d`) — the last-page info-page reservation belongs to
 the bench-BL layout only (`STM32F042G6Ux_FLASH_APP.ld`), and installing the BL
 later replaces the v1 image wholesale. **v1 headroom is now ~1.99 KB.**
 
+**Gate accounting note (2026-12-13):** the per-step gates in the Phase-1/2/3
+sections were sized for the OLD 31 K region and are superseded by the
+measured table above; the Phase-2 end gate (≤ 30 600) and the Phase-3 gate
+(≤ 30 000) are formally exceeded at 30 804 / 30 380 bin respectively, with
+~2.3 K genuinely free in the 32 K region. The binding size constraint is
+the 32 K region plus the Phase-5 end gate (≤ 27 000 if the deep prune is
+ever pulled — currently NOT needed, see Phase 5).
+
 **Re-baseline 2026-12-11.** Commits `ef07e58` + `d44b077` (paired-tracker deaf
 fix; LoRa event-loss/SPI-reentrancy fix; LDRO ordering fix; linktest DFU
 escape hatch) cost ~+112 B text / ~+350 B bin over the 2026-10-25 baseline.
@@ -383,7 +391,9 @@ Gate: cumulative ≤ 28 700.
 3. `UNSUBSCRIBE uid=B` → `RSP_OK`, `SUBS_READ` → 0 rows.
 4. `UNSUBSCRIBE uid=B` again → `RSP_ERR NO_SUB(7)`.
 **Verify (air off / radio unplugged):** `DISCOVER` → `DISCOVERY_DONE count=0`
-after ~6 s (+≤ 100 ms jitter — measure actual).
+after ~6 s (+≤ 100 ms jitter — measure actual). (Deferred bench leg —
+executed 2026-12-13 as part of the gate-review follow-ups: B power-cycled
+off, A DISCOVER → DONE count=0.)
 
 Gate: cumulative ≤ 29 200.
 
@@ -404,6 +414,10 @@ Gate: cumulative ≤ 29 200.
    decoded: v2 fills the same 19-byte GpsPacket_t structure locally from B's
    v1-format air bytes — same `gps_unpack` used by v1, only the USB side is
    new). Confirm ≥ 5 consecutive EVT_TELEMETRY without any host poll.
+   (BENCH DEFERRAL, documented 2026-12-13: the bench units have no GPS fix,
+   so live telemetry streaming cannot be exercised; the path is covered by
+   test_telemetry_and_offline_events + test_gps_update_marks_fix, and the
+   GPS-dependent HIL test runs at first field fix.)
 3. `RADIO_READ` reflects the dedicated channel (channel-first rule: GS
    switched after TACK).
 4. B power off → `EVT_OFFLINE uid=B age≈10` within ~10–12 s, exactly once.
@@ -488,12 +502,14 @@ from the same commit; keep the previous commit's binaries in
 * NAK (type 7) emission on unknown types per §7.5 (fixes v1 audit M4:
   NAK now carries src/dst).
 
-**Verify (no radio stage):** unit tests compiled in (temporary `#ifdef
-V2AIR_SELFTEST`), exercised in the A-alone bench: send AIR vectors
-(spec Appendix A air block) NAK/PAIR etc.; remove the `#ifdef` from the
-shipping build after the bench pass.
+**Verify (no radio stage):** DONE via host unit tests byte-exact against
+the v2bench reference codec (test_v2air.py: all four frame forms,
+malformed rejection) + the `SEND_AIR` opcode as the on-air vector
+mechanism (the plan's temporary `#ifdef V2AIR_SELFTEST` bench hook was
+substituted by these two, which cover the same vectors; noted
+2026-12-13).
 
-Gate: +400 B.
+Gate: +400 B (measured +220 B).
 
 ### 3.2 LoRa CRC enable + discovery over air V2
 
@@ -552,12 +568,13 @@ USB-plane callers keep their pre-validation and report
 cells). Bench: both floor cells (SF10/BW62.5, SF11/BW125) verified with
 200-frame clean checks in both directions (`tools/bench/phase34_floor_cells.py`).
 
-* `LoRa_ApplyConfig`: reject symbol times ≥ 32.8 ms (return an error to the
-  USB-plane caller / refuse the config) — replaces the v1 stopgap of 1.6 with
-  a first-class rule next to the LDRO auto-computation (which already
-  encodes the 8.1 ms LDRO threshold). Bench-proven boundary on this
-  silicon+XTAL: Tsym ≤ 16.4 ms clean with LDRO=1; ≥ 32.8 ms corrupt
-  (30-47 bad bytes/frame at SNR 5-9) plus radio-level acquisition loss.
+* `LoRa_ApplyConfig`: reject symbol times beyond the envelope (implemented
+  2026-12-13 as `lora_envelope_ok`: Tsym > 24 ms refused — a threshold
+  between the bench-proven ≤ 16.4 ms-clean and ≥ 32.8 ms-corrupt cells;
+  the earlier plan wording "≥ 32.8 ms" was the corrupt boundary, not the
+  reject line) — a first-class rule next to the LDRO auto-computation
+  (which already encodes the 8.1 ms LDRO threshold). Rejections leave the
+  radio untouched; USB callers report `RSP_ERR BAD_ARG`.
 * Verified-clean floor for the spec's channel options: SF10/BW62.5 and
   SF11/BW125 (both Tsym 16.38 ms, ~315-350 b/s at 64 B). SF12 only at
   BW ≥ 250 kHz.
