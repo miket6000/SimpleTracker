@@ -94,9 +94,10 @@ typedef struct {
 #define V2_FW_MAJOR 2
 #define V2_FW_MINOR 0
 
-/* caps bits (spec §4.1): EVENTS + SUBSCRIBE until Phase 4 adds
- * LOCAL_FIX_STREAM; SETTINGS_PERSIST stays off (Phase 1.3 decision). */
-#define V2_CAPS 0x0003
+/* caps bits (spec §4.1): EVENTS + SUBSCRIBE + LOCAL_FIX_STREAM (Phase 6
+ * entry-gate closure of gap L). SETTINGS_PERSIST stays off (Phase 1.3
+ * decision). */
+#define V2_CAPS 0x000B
 
 /* CRC16-CCITT-FALSE over n bytes (spec Appendix B). */
 uint16_t crc16_usb(const uint8_t *p, uint16_t n);
@@ -129,6 +130,7 @@ void v2_on_discovered(uint32_t uid, int8_t rssi);
 void v2_on_voltage_reply(uint32_t uid, uint16_t mv, int8_t rssi);
 void v2_on_pair_ack(AppContext_t *ctx, uint32_t uid, int8_t rssi);
 void v2_on_telemetry(uint32_t uid, const GpsPacket_t *pkt, int8_t rssi);
+void v2_on_local_fix(const GpsPacket_t *pkt);
 
 /* Periodic work: closes finished DISCOVER windows (EVT_DISCOVERY_DONE).
  * Call from the main loop every tick (task_usb). */

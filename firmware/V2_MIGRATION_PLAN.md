@@ -746,6 +746,13 @@ transcript recorded next to `tools/bench/`.
   `TrackerProvider`, `TelemetryTracker`'s dup-hash offline heuristic,
   `GroundStationService.lastRawRemote`) — the decoded frames become the
   single state source.
+* **GAP L CLOSED (2026-12-13):** `EVT_LOCAL_FIX` implemented in the
+  firmware (caps now 0x000B; `SUBSCRIBE uid=0 flags bit1` = LOCAL_FIX_
+  STREAM pseudo-row; the GS's own packed fix streams at the every-other-
+  fix cadence; spec §4.8/§6.1 honoured). ~150 B. The map's local marker
+  and distance/bearing/elevation keep working. Bench: caps verified
+  0x000B, the pseudo-row round-trips in SUBS_READ (the fix stream itself
+  is GPS-fix-dependent, as documented).
 
 **Verify (A + B, v2 firmware):** run the desktop app: open port →
 OPERATIONAL; discover → B with RSSI; subscribe → EVT_TELEMETRY rows at

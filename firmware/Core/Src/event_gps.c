@@ -1,4 +1,5 @@
 #include "event_processors.h"
+#include "v2proto.h"
 #include "gps.h"
 #include "config.h"
 #include "led_sequences.h"
@@ -28,14 +29,23 @@ void processGPSData(AppContext_t *context, char *gpsSentence) {
         newEvent.data = &gpsPacket;
         eventQueue_push(newEvent);
     }
-    if (context->gpsFix) {
-      if (!hadFix) {
-        led_add_sequence(context->led, gps_lock_sequence);
-      }
-    } else {
-      if (hadFix) {
-        led_add_sequence(context->led, gps_search_sequence);
-      }
+  } else {
+    // Phase 6 (gap L): the GS's own GPS streams to the host as
+    // EVT_LOCAL_FIX behind a LOCAL_FIX_STREAM subscription (spec §4.8
+    // flags bit 1), same every-other-fix cadence.
+    if (counter & 0x01) {
+      gps_pack_sentence(gpsSentence, &gpsPacket);
+      v2_on_local_fix(&gpsPacket);
+    }
+  }
+
+  if (context->gpsFix) {
+    if (!hadFix) {
+      led_add_sequence(context->led, gps_lock_sequence);
+    }
+  } else {
+    if (hadFix) {
+      led_add_sequence(context->led, gps_search_sequence);
     }
   }
 }

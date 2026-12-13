@@ -85,7 +85,7 @@ def test_hello_answers_spec_layout(v2) -> None:
     ctype, seq, payload = frames[0]
     assert ctype == TYPE_RSP_OK and seq == 1
     assert payload[:2] == bytes([2, 0])          # fw 2.0
-    assert payload[2:4] == (3).to_bytes(2, "little")  # caps EVENTS|SUBSCRIBE
+    assert payload[2:4] == (0x000B).to_bytes(2, "little")  # caps EVENTS|SUBSCRIBE|LOCAL_FIX
     assert payload[4:8] == uid_bytes(0xD0F85E68)
     assert len(payload) == 8
 
@@ -151,6 +151,55 @@ def test_dfu_boot_bench_extension(v2) -> None:
     frames = device_frames(lib)
     assert frames[0][0] == TYPE_RSP_OK and frames[0][1] == 3
     assert lib.test_dfu_calls() == 1
+
+
+def test_hello_advertises_local_fix_cap(v2) -> None:
+    """Gap-L closure: caps = EVENTS|SUBSCRIBE|LOCAL_FIX_STREAM (0x000B)."""
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    frames = device_frames(lib)
+    assert frames[0][2][2:4] == (0x000B).to_bytes(2, "little")
+
+
+def test_local_fix_stream_subscription_and_events(v2) -> None:
+    """Gap-L closure: SUBSCRIBE uid=0 flags bit1 turns the GS's own fix
+    stream on; each local fix emits EVT_LOCAL_FIX [pkt 19B]; flag bit1
+    off (or no bit) turns it back off; the pseudo-row never goes
+    offline."""
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    lib.test_set_tick(10000)
+
+    # SUBSCRIBE uid=0 flags=0x02 (LOCAL_FIX_STREAM only)
+    f = encode_frame(TYPE_CMD, 2, bytes([0x09]) + bytes(4) + bytes([0x02]))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][0] == TYPE_RSP_OK
+
+    # a local fix arrives (GS mode, processGPSData packs it)
+    from fwtypes import AppContext
+    ctx = ctypes.cast(ctx_ptr, ctypes.POINTER(AppContext)).contents
+    ctx.mode = 2  # ground station
+    sentence = ctypes.create_string_buffer(
+        b"$GNGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47")
+    lib.processGPSData(ctx_ptr, sentence)
+    frames = device_frames(lib)
+    local = [fr for fr in frames if fr[0] == TYPE_EVT and fr[2][0] == 0x09]
+    assert len(local) == 1 and len(local[0][2]) == 20  # ev + 19 B packet
+
+    # turning it off: SUBSCRIBE uid=0 flags=0
+    f = encode_frame(TYPE_CMD, 3, bytes([0x09]) + bytes(4) + bytes([0x00]))
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    device_frames(lib)
+    lib.processGPSData(ctx_ptr, sentence)
+    frames = device_frames(lib)
+    assert not [fr for fr in frames if fr[0] == TYPE_EVT and fr[2][0] == 0x09]
+
+    # the pseudo-row never goes offline
+    lib.test_set_tick(10000 + 30000)
+    lib.v2_poll(ctx_ptr)
+    frames = device_frames(lib)
+    assert not [fr for fr in frames if fr[0] == TYPE_EVT and fr[2][0] == 0x07]
 
 
 def test_unknown_opcode_gets_bad_opcode(v2) -> None:

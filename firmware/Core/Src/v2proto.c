@@ -79,6 +79,11 @@ static V2SubRow subs[V2_SUBS_MAX];
 
 /* Pairing state (single dedicated channel, v1 model) */
 static uint32_t paired_uid;
+
+/* LOCAL_FIX stream (spec §4.8 flags bit 1): any subscription row with
+ * bit 1 set turns the GS's own GPS stream on (spec §6.1: EVT_LOCAL_FIX
+ * [pkt 19 B], emitted at the fix cadence). */
+static bool local_fix_stream;
 static uint32_t last_paired_uid;   // EVT_LORA_RX source (Phase 4)
 static bool paired_valid;
 static bool pair_in_flight;
@@ -756,6 +761,12 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
     row->used = true;
     row->last_heard = HAL_GetTick();   // offline clock starts at subscribe
     row->offline_sent = false;
+    if (uid == 0) {
+      // LOCAL_FIX_STREAM pseudo-row: flags bit 1 turns the GS's own fix
+      // stream on (uid 0 = "this device"); it never goes offline and is
+      // invisible to EVT_OFFLINE (uid 0 rows are skipped below).
+      local_fix_stream = (flags & 0x02) != 0;
+    }
     if ((flags & 0x01) && !(paired_valid && uid == paired_uid)) {
       if (!start_pair(ctx, uid, setting('f')->value,
                       (uint8_t)setting('s')->value,
@@ -879,6 +890,19 @@ void v2_on_pair_ack(AppContext_t *ctx, uint32_t uid, int8_t rssi) {
   if (row) row->paired = true;
 }
 
+void v2_on_local_fix(const GpsPacket_t *pkt) {
+  if (!local_fix_stream) return;
+  uint8_t payload[1 + GPS_PACKET_SIZE];
+  payload[0] = V2_EVT_LOCAL_FIX;
+  memcpy(&payload[1], pkt, GPS_PACKET_SIZE);
+  uint8_t frame[10 + sizeof(payload)];
+  tx.evt_seq++;
+  uint16_t flen = build_frame(V2_TYPE_EVT, tx.evt_seq, payload,
+                              (uint16_t)sizeof(payload), frame);
+  enqueue_frame(frame, flen);
+  v2_flush();
+}
+
 void v2_on_telemetry(uint32_t uid, const GpsPacket_t *pkt, int8_t rssi) {
   // (v2air guarantees payload <= 24; the TELEMETRY payload is exactly
   // GPS_PACKET_SIZE - a short frame is corrupt-by-construction and is
@@ -945,7 +969,7 @@ void v2_poll(AppContext_t *ctx) {
   }
   // EVT_OFFLINE watcher (spec §6.1: subscribed uid unheard for 10 s)
   for (uint8_t i = 0; i < V2_SUBS_MAX; i++) {
-    if (!subs[i].used || subs[i].offline_sent) {
+    if (!subs[i].used || subs[i].uid == 0 || subs[i].offline_sent) {
       continue;
     }
     uint32_t silence = HAL_GetTick() - subs[i].last_heard;
