@@ -708,9 +708,13 @@ Replace, in the order given, so the code compiles after each step:
 
 * Delete `platform/LineFramer.java` (the v1 line-framing hack) and
   `logic/SerialCommandQueue.java` (the ASCII command queue). Replace with:
-  * `V2Framer`: feeds raw serial bytes into `V2FrameDecoder` (the platform
-    transport — `JSerialCommTransport` — stays; verify it asserts DTR, the
-    classic silent-failure trap).
+  * `V2Framer`: feeds raw serial bytes into `V2FrameDecoder`. The transport
+    contract goes byte-raw (`SerialTransport.send(byte[])` /
+    `onDataReceived(Consumer<byte[]>)` — the interface + `JSerialCommTransport`
+    + both test fakes change together); `JSerialCommTransport` explicitly
+    asserts `setDTR(true)`+`setRTS(true)` after open (verified never asserted
+    today; the firmware gates TX on `tud_cdc_n_connected()`). `LineFramer`
+    dies with the v1 plane.
   * `V2Session`: `send(opcode, payload) → Rsp` keyed on SEQ, one-in-flight,
     5 000 ms timeout, CONNECTED state machine per §5.4 (HELLO first —
     pre-HELLO ⇒ NOT_SUPPORTED(5) is the v2 detection; every downstream op
@@ -727,13 +731,21 @@ transcript recorded next to `tools/bench/`.
 ### 6.3 Event-driven `TrackerProvider`
 
 * Replace the v1 polling/step logic in
-  `core/.../state/TrackerProvider.java` with event renders: `EVT_* →
+  `core/.../state/TrackerProvider.java` with event renders. **SCOPE
+  DECISION (entry gate 2026-12-13): the v1 combined-scan channel sweep and
+  free-channel busy audit DEGRADE in v2.0** — `EVT_LORA_RX` fires only for
+  the last-paired uid, so cross-channel "adopt paired tracker" and the
+  busy-audit probe are impossible in v2.0; scan = DISCOVER only, channel
+  choice keeps the reserved-channels bookkeeping (ratified with the
+  local-fix closure below).: `EVT_* →
   state` (TELEMETRY→fix, OFFLINE→stale row, PAIR_STATUS→pairing state,
   VOLTAGE→battery, DISCOVERED/DISCOVERY_DONE→scan set). `EVT_SEQ` is a
   device event counter, not a CMD SEQ; treat `EVT_OVERFLOW` as a resync
   cue.
-* Remove the v1 raw-string state holders (`lastRawRemote`-class fields) —
-  the decoded frames become the single state source.
+* Remove the v1 raw-string state holders (`lastRawRemote`-class fields in
+  `TrackerProvider`, `TelemetryTracker`'s dup-hash offline heuristic,
+  `GroundStationService.lastRawRemote`) — the decoded frames become the
+  single state source.
 
 **Verify (A + B, v2 firmware):** run the desktop app: open port →
 OPERATIONAL; discover → B with RSSI; subscribe → EVT_TELEMETRY rows at
@@ -757,11 +769,17 @@ re-applied from `SUBS_READ`.
 
 ### 6.5 Remove v1 remnants
 
-* Delete `logic/GpsParser.java` and the rest of the NMEA path kept alive by
-  the `L`/GPS-sentence path (the device no longer sends NMEA) — keep it only
-  if the GPX/import graph check confirms something else uses it.
-* Update the Java app README/protocol tables; remove any serial flush
-  workarounds.
+* Delete `logic/GpsParser.java` (verified: no other consumers), `logic/
+  SerialHandler.java`, `logic/SerialCommandQueue.java`, `model/
+  TrackerData.java`, `model/ScanPhase.java`, the v1 test classes
+  (`SerialHandlerTest`, `SerialCommandQueueTest`, `GpsParserTest`, the
+  sweep/audit bodies of `TrackerProviderTest`), `SerialView`'s raw-ASCII
+  terminal (rework to the `DEBUG_MODE` DBG stream), `SettingsView`'s
+  FACTORY control (⇒ NOT_SUPPORTED), and the README protocol table
+  (currently advertises the v1 ASCII commands).
+* caps handling: branch on the received caps bits (persist/local-fix
+  features conditional) instead of hardcoding 0x0003, so a future
+  firmware with cap 2/3 lights features up without app changes.
 
 **Verify:** full regression matrix + `./gradlew clean build` clean.
 
