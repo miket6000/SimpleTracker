@@ -1,64 +1,86 @@
-GPS receiver higher-dynamic configuration (LC86G Balloon mode) — 2026-12-14
+GNSS receiver configuration (uBlox SAM-M10Q, airborne <4g) — 2026-12-14
+
+Supersedes the LC86G/PAIR story below: the FIELD UNITS are the u-blox
+SAM-M10Q hardware (m10 branch, "uBlox SAM M10q variant"), not the LC86G
+schematic on main. The LC86G profile is kept as a compile-time option
+(GPS_GNSS_PROFILE_QUECTEL, default off) for that future hardware revision.
 
 Determination
 -------------
-The tracker's GNSS module is a Quectel LC86G (hardware/GPS Tracker.kicad_sch;
-USART2, 115200 8N1, TX_RX — the MCU can configure the module over $PAIR
-commands). The firmware previously only received NMEA; the module ran its
-factory "Normal" navigation mode (PAIR080=0).
-
-Why Balloon mode ($PAIR080,3) is the right profile for a rocket on this
-chipset family (Quectel LC26G/LC76G/LC86G protocol spec, PAIR080):
-- Normal mode position damping loses tracking through boost. Empirically
-  bench-tested on this exact module by high-power rocketry (rocketryforum
-  "Hobby Grade GNSS Receiver Altitude and Speed Limits for High Performance
-  Rockets"): LC86G Normal mode = "all around terrible ... in terms of
-  tracking through boost"; with $PAIR080,3 the same module "tracks the
-  boost, and its limits are clean and independent: 500 m/s and 80 km on its
-  own estimates, enforced by muting all output".
-- Balloon mode is defined as "the vertical movement will have more effect
-  on the position calculation" — exactly the ascent profile; it also raises
-  the default 10 km altitude ceiling to 80 km (the 500 m/s cap stays; the
-  module mutes output beyond either limit — COCOM compliance).
-- Drone mode (PAIR080=5) is tuned for hovering/cruising multirotors, not
-  boost; not used.
-- Deliberately NOT changed: constellations (variant-dependent search-mode
-  sets and a module reboot), 2D-fix policy, static navigation (factory
-  off), elevation mask (5°), min-SNR (9). One validated change only.
+- The m10 branch runs USART2 at 9600 — the SAM-M10Q UART factory default
+  (datasheet + SparkFun/u-blox forum confirmations). Main ran 115200 (the
+  LC86G value), so the firmware read only garbage from the M10: the NMEA
+  parser never matched a sentence. That — not missing/failed hardware —
+  is why both units were "GPS silent" in every earlier probe.
+- Best dynamic setting for the M10 (u-blox M10 SPG 5.x interface
+  description; CFG-VALSET key verified against pyubx2/rocketry bench
+  threads): CFG_NAVSPG_DYNMODEL (key 0x20110021) = 8, "airborne <4g".
+  Factory value 0 ("portable") tunes the position filter for walking
+  pace — under boost it lags and then discards fixes (rocketryforum
+  "A GPS that can keep up", M10 bench). M10 operational limits are
+  velocity 500 m/s / altitude 80 km (COCOM muting when both are exceeded).
+- Applied transaction-less (version 0) to the RAM layer only, re-applied
+  at every boot; nothing is written to BBR/flash config layers.
 
 Firmware change (commit follows)
 --------------------------------
-- gps.c: gps_config_poll() sends "$PAIR080,3*2D\r\n" (checksum computed at
-  runtime by the host-testable gps_build_pair_sentence()) at 2.5 s after
-  boot and retries twice at 2 s spacing (the module may ignore PAIR for a
-  few seconds after power-up). The TX is a polled USART register write so
-  the ~400 B HAL UART TX module is NOT pulled in. The module's $PAIR001
-  ACKs arrive on the same UART and are discarded by the NMEA parser.
-- The profile is re-applied at every boot (PAIR settings live in the
-  module's RTC RAM; deliberately NOT saved to module flash, so a
-  PQTMSAVEPAR never locks a bad config in).
-- task_gps.c calls gps_config_poll() every 10 ms (no new task slot used).
-- Sizes: 30 964 text / 35 756 bin (+252 B), bss 4 528.
+- usart.c: USART2 baud 115200 -> 9600 (regen caveat noted in a comment;
+  the .ioc has no USART2 baud parameter, matching the m10 branch's
+  hand-edit pattern).
+- gps.c: compile-time GNSS profile. Default (M10): gps_config_poll()
+  sends the 18-byte UBX-CFG-VALSET frame
+  B5 62 06 8A 0A 00 | 00 01 00 05 00 | 21 00 11 20 08 | ck
+  (checksum FA 1A) at 2.5 s after boot with two 2 s-spaced retries.
+  TX is a polled USART register write (no HAL UART TX module).
+  LC86G option unchanged ($PAIR080,3 Balloon; see the LC86G story below).
+- gps.c parser: the GGA header match now wildcardes the talker
+  ($GP/$GN/$GL...GGA) — u-blox and Quectel differ, and the talker can
+  change with the constellation set.
+- Sizes: 30 956 text / 35 752 bin, bss 4 528.
 
 Tests (host, tests/unit/test_gps_config.py)
 -------------------------------------------
-5 new tests: byte-exact sentence build + independent checksum check,
-short-buffer rejection, and the retry schedule (attempt 1 at 2500 ms,
-retries at 4500/6500, exactly 3 sends, unaffected by NMEA traffic).
-Suite: 77 passed.
+6 tests: byte-exact UBX frame + independent Fletcher-8 checksum check,
+key/value assertion (CFG_NAVSPG_DYNMODEL LE, value 8), short-buffer
+rejection, retry schedule (3 sends at 2500/4500/6500 ms), talker
+wildcard ($GPGGA and $GNGGA both parse; $GNGLL does not flag).
+Suite: 78 passed. (The earlier need arithmetic undercounted the UBX
+header by the 2-byte len field — caught by the host tests' byte-exact
+assertions, fixed before benching.)
 
 Bench (units d0f85e68 = port 1, ecceb7e8 = port 2)
 --------------------------------------------------
-- dfu_flash both units with the new image (31228 B download); CDC back and
-  UID probe OK.
-- Bench6 open leg: connect OPERATIONAL 33–34 ms, caps 0x000B on both.
-- phase5_regression.py: 14/14 (reboot, DISCOVER, SUBSCRIBE AUTO_PAIR ->
-  ACKED, RADIO_READ paired channel, EVT_OFFLINE x1, VOLTAGE_REQ,
-  RADIO_CONFIG 868 MHz round trip, REBOOT + HELLO re-gate).
-- NOTE: neither unit streams GPS NMEA to the MCU today (EVT_LOCAL_FIX probe
-  zero events, unchanged from before this change) — the bench units' GPS
-  modules are not producing output, so the balloon-mode effect on real
-  fixes is verified by the host tests + the community bench evidence, not
-  by a live fix on these units. The config is applied at every boot, so
-  any unit that gets its GPS hardware back picks the profile up
-  automatically.
+- dfu_flash both units; CDC back, UID probe OK.
+- Bench6 open leg: connect OPERATIONAL 33–63 ms, caps 0x000B.
+- **GPS ALIVE**: with the subscription uid=0 flags=2, EVT_LOCAL_FIX now
+  streams on BOTH units (A: 8 events in 30 s and 14 in 75 s; B: 8 in the
+  window) at the every-other-fix cadence, hasFix=false indoors (real UTC
+  time present, 0 sats — no antenna signal on the bench). Previously:
+  zero events at any window on both units. The baud fix, not the
+  dynamic-model command, restored the stream; the dynamic-model frame is
+  byte-verified by the host tests.
+- phase5_regression.py: 13/14. The one FAIL is the GPS coming alive, not
+  a regression: B, subscribed and switched to tracker mode by the pair
+  flow, now TRANSMITS telemetry every ~2 s (the firmware transmits every
+  other GPS sentence regardless of fix quality, as in v1), so the row
+  never goes offline during the 20 s steady-state window and EVT_OFFLINE
+  never fires (the leg was written when the GPS was silent and B went
+  dark at 10 s). DISCOVER/SUBSCRIBE/voltage/868 round trip/reboot+HELLO
+  re-gate all PASS.
+- Follow-up worth recording: transmitting zero-fix telemetry on air is
+  the pre-existing v1 behaviour; with GPS hardware now actually heard on
+  the bench, a fix-quality gate on EVENT_LORA_TX_GPS (or a slow no-fix
+  cadence) is a reasonable v2.1 airtime-battery item.
+
+LC86G story (superseded for the field units, kept for the schematic
+revision on main)
+-------------------------------------------------------------------------------
+The main-branch schematic's Quectel LC86G ships in "Normal" navigation
+mode (PAIR080=0): position damping loses tracking through boost and the
+module applies a 10 km altitude ceiling. Balloon mode ($PAIR080,3)
+weights vertical motion into the position solution — the profile
+high-power rocketry bench-verified to track boost on this module family
+— and raises the ceiling to 80 km (500 m/s cap; the module mutes output
+beyond either limit). gps.c keeps this profile behind
+GPS_GNSS_PROFILE_QUECTEL=1 for that hardware, with the same poll/retry
+schedule.

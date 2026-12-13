@@ -3,10 +3,26 @@
 #include <string.h>
 #include "usb.h"
 
-// GNSS config constants (see the Balloon-mode comment at gps_config_poll).
+// GNSS receiver profile (see the config comments at gps_config_poll).
+// 0 = uBlox SAM-M10Q (the field units, m10-branch hardware): a UBX
+//     CFG-VALSET sets CFG_NAVSPG_DYNMODEL = 8 (airborne <4g).
+// 1 = Quectel LC86G (the schematic revision on main): $PAIR080,3 Balloon.
+#ifndef GPS_GNSS_PROFILE_QUECTEL
+#define GPS_GNSS_PROFILE_QUECTEL 0
+#endif
+
+// GNSS config constants.
+#if GPS_GNSS_PROFILE_QUECTEL
 #define GPS_CFG_PAIR_BODY         "PAIR080,3"   // balloon navigation mode
-#define GPS_CFG_FIRST_ATTEMPT_MS  2500U         // module boots ~1.5 s, then may
-                                                // ignore PAIR for a few seconds
+#define GPS_CFG_FRAME_MAX         24U
+#else
+// UBX-CFG-VALSET, transaction-less, RAM layer: payload
+//   [version 0][layer 0x01 RAM][reserved 0][size u16 = 5]
+//   [key CFG_NAVSPG_DYNMODEL 0x20110021 LE][value 8 = airborne <4g]
+// 14 bytes at 9600 ≈ 16 ms per attempt.
+#define GPS_CFG_FRAME_MAX         18U
+#endif
+#define GPS_CFG_FIRST_ATTEMPT_MS  2500U         // module boots ~1-2 s
 #define GPS_CFG_RETRY_SPACING_MS  2000U
 #define GPS_CFG_MAX_ATTEMPTS      3U
 
@@ -31,9 +47,14 @@ typedef enum {
 } gps_state_t;
 
 static volatile gps_state_t gpsState = GPS_WAIT_START;
-static const char header[] = "$GNGGA";
+// Accept any GGA talker: $GPGGA (GPS-only talker), $GNGGA (multi-
+// constellation), etc. Positions 1-2 of the header are wildcarded at
+// match time and restored into the collected sentence.
+static const char header[] = "$xxGGA";
 static volatile uint8_t headerIndex = 0;
 static volatile uint8_t sentenceIndex = 0;
+static char matchTalker1 = 'G';
+static char matchTalker2 = 'N';
 
 char *gps_get_field(char *nmeaSentence, uint8_t field) {
   const char delim[] = ",*";
@@ -81,21 +102,31 @@ void gps_init(UART_HandleTypeDef *huart) {
 // ---------------------------------------------------------------------------
 // GNSS receiver configuration: higher-dynamic profile
 //
-// The LC86G ships in "Normal" navigation mode (PAIR080=0). Its position
-// damping loses tracking through boost, and it applies a 10 km altitude
-// ceiling (datasheet: Max. Altitude < 10,000 m). Balloon mode
-// ($PAIR080,3) weights vertical motion into the position solution — the
-// profile high-power rocketry has bench-verified to track boost on this
-// module family — and raises the ceiling to 80 km; the 500 m/s cap stays
-// (the module mutes output beyond either limit, COCOM compliance).
+// The field units are uBlox SAM-M10Q (m10-branch hardware; the LC86G
+// schematic on main is a future revision). At the factory default
+// dynamic model 0 ("portable") the position filter expects a walking
+// pace: under boost it lags and then discards fixes (rocketry bench
+// reports). The firmware applies CFG_NAVSPG_DYNMODEL = 8 (airborne <4g)
+// via a transaction-less UBX-CFG-VALSET to the RAM layer:
+//   payload [00][01][00][05 00][21 00 11 20][08]
+// The RAM layer is volatile, so it is re-applied at every boot — nothing
+// is written to the module's config layers beyond RAM. The module's
+// UBX-ACK-ACK/NAK replies arrive on the same UART and are discarded by
+// the NMEA parser. Also runs at the module's factory 9600 baud
+// (usart.c) — 115200 was the LC86G value and read only garbage.
 //
-// PAIR settings live in the module's RTC RAM, so the profile is re-applied
-// at every boot (idempotent; deliberately NOT saved to module flash).
-// The module may ignore PAIR commands for a few seconds after power-up,
-// hence the spaced retries. Module replies ($PAIR001 ACK) arrive on the
-// same UART and are discarded by the NMEA parser.
+// Quectel LC86G profile (compile-time GPS_GNSS_PROFILE_QUECTEL): sends
+// "$PAIR080,3*2D\r\n" — Balloon navigation mode, which weights vertical
+// motion into the position solution and raises that module's 10 km
+// ceiling to 80 km (500 m/s cap; the module mutes output beyond either).
+// PAIR settings live in the module's RTC RAM, re-applied at every boot.
+//
+// The module may ignore config commands for a few seconds after
+// power-up, hence the spaced retries. No ACK parsing: retries are
+// idempotent sets.
 // ---------------------------------------------------------------------------
 
+#if GPS_GNSS_PROFILE_QUECTEL
 uint16_t gps_build_pair_sentence(char *out, uint16_t outSize) {
   static const char body[] = GPS_CFG_PAIR_BODY;
   static const char HEX[] = "0123456789ABCDEF";
@@ -120,6 +151,41 @@ uint16_t gps_build_pair_sentence(char *out, uint16_t outSize) {
   out[pos++] = '\n';
   return pos;
 }
+#else
+uint16_t gps_build_ubx_valset_dynmodel(char *out, uint16_t outSize) {
+  static const uint8_t payload[] = {
+    0x00,                 // version 0: transaction-less, layer bitfield
+    0x01,                 // layer: RAM only
+    0x00,                 // reserved
+    0x05, 0x00,           // size: 4-byte key + 1-byte value
+    0x21, 0x00, 0x11, 0x20,  // key CFG_NAVSPG_DYNMODEL (0x20110021) LE
+    0x08,                 // dynamic model 8 = airborne <4g
+  };
+  const uint16_t need = (uint16_t)(6 + sizeof(payload) + 2);  // sync2+class+id+len2, payload, ck2
+  if (outSize < need) {
+    return 0;
+  }
+  uint16_t pos = 0;
+  out[pos++] = (char)0xB5;             // UBX sync 1
+  out[pos++] = (char)0x62;             // UBX sync 2
+  out[pos++] = 0x06;                   // class CFG
+  out[pos++] = 0x8A;                   // id CFG-VALSET
+  out[pos++] = (char)(sizeof(payload) & 0xFF);      // len lo
+  out[pos++] = (char)(sizeof(payload) >> 8);        // len hi
+  for (uint16_t i = 0; i < sizeof(payload); i++) {
+    out[pos++] = (char)payload[i];
+  }
+  // Fletcher-8 checksum over class..end of payload (not the sync bytes)
+  uint8_t ckA = 0, ckB = 0;
+  for (uint16_t i = 2; i < pos; i++) {
+    ckA = (uint8_t)(ckA + (uint8_t)out[i]);
+    ckB = (uint8_t)(ckB + ckA);
+  }
+  out[pos++] = (char)ckA;
+  out[pos++] = (char)ckB;
+  return pos;
+}
+#endif
 
 // 14 bytes at 115200 ≈ 1.2 ms, polled: safe inside the main loop. On the
 // host the fake HAL captures the bytes; on target the TX is done with a
@@ -146,8 +212,13 @@ void gps_config_poll(void) {
   if (now < cfgNextMs) {
     return;
   }
-  char frame[24];
-  uint16_t len = gps_build_pair_sentence(frame, sizeof(frame));
+  char frame[GPS_CFG_FRAME_MAX];
+  uint16_t len;
+#if GPS_GNSS_PROFILE_QUECTEL
+  len = gps_build_pair_sentence(frame, sizeof(frame));
+#else
+  len = gps_build_ubx_valset_dynmodel(frame, sizeof(frame));
+#endif
   if (len > 0) {
     gps_uart_write((const uint8_t *)frame, len);
   }
@@ -171,14 +242,23 @@ static void gps_process_char(char c) {
       break;
 
     case GPS_MATCH_HEADER:
-      if (c == header[headerIndex]) {
+      // wildcarded talker positions are stored so the collected sentence
+      // keeps its real header
+      if (headerIndex == 1) {
+        matchTalker1 = c;
+        headerIndex++;
+      } else if (headerIndex == 2) {
+        matchTalker2 = c;
+        headerIndex++;
+      } else if (c == header[headerIndex]) {
         headerIndex++;
         if (headerIndex == sizeof(header) - 1) {
           sentenceIndex = headerIndex;
           memcpy(rxBuffer, header, headerIndex);
+          rxBuffer[1] = matchTalker1;
+          rxBuffer[2] = matchTalker2;
           gpsState = GPS_COLLECT;
         }
-        
       } else {
         gpsState = GPS_WAIT_START;
       }

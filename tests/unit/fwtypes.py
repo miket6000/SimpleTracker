@@ -90,11 +90,13 @@ class Firmware:
         lib.test_gps_init.restype = None
         lib.gps_config_poll.argtypes = []
         lib.gps_config_poll.restype = None
-        lib.gps_build_pair_sentence.argtypes = [ctypes.c_char_p, ctypes.c_uint16]
-        lib.gps_build_pair_sentence.restype = ctypes.c_uint16
+        lib.gps_build_ubx_valset_dynmodel.argtypes = [ctypes.c_char_p, ctypes.c_uint16]
+        lib.gps_build_ubx_valset_dynmodel.restype = ctypes.c_uint16
         lib.test_gps_tx_reset.argtypes = []
         lib.test_gps_tx_reset.restype = None
-        lib.test_gps_tx_buffer.restype = ctypes.c_char_p
+        # c_void_p, not c_char_p: the UBX frame contains 0x00 bytes and a
+        # c_char_p would truncate at the first one
+        lib.test_gps_tx_buffer.restype = ctypes.c_void_p
         lib.test_gps_tx_buffer.argtypes = []
         lib.test_gps_tx_len.argtypes = []
         lib.test_gps_tx_len.restype = ctypes.c_uint16

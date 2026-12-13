@@ -39,7 +39,12 @@ void MX_USART2_UART_Init(void)
 
   /* USER CODE END USART2_Init 1 */
   huart2.Instance = USART2;
-  huart2.Init.BaudRate = 115200;
+  /* GPS profile: the field units are the uBlox SAM-M10Q hardware (m10
+   * branch), whose UART factory default is 9600 baud. 115200 (the CubeMX
+   * value, used by the LC86G schematic revision) reads only garbage from
+   * an M10 - the parser never matched a sentence. If a regen ever
+   * rewrites this file, re-apply 9600 here. */
+  huart2.Init.BaudRate = 9600;
   huart2.Init.WordLength = UART_WORDLENGTH_8B;
   huart2.Init.StopBits = UART_STOPBITS_1;
   huart2.Init.Parity = UART_PARITY_NONE;
