@@ -60,9 +60,12 @@ require a mode switch.
 | Baud rate | Ignored (USB CDC); host may open at any rate |
 | DTR | Host must assert DTR (`tud_cdc_n_connected()` gate). Without DTR the device drops TX silently and still records events. |
 
-Commands are strictly one-in-flight: the device does not pipeline (it returns
-`RSP_ERR BUSY (4)` to a `CMD` arriving while it is executing one). This keeps the
-firmware free of a command queue. Retry/timeout is the host's job (§5.4).
+Commands are processed one at a time to completion (run-to-completion
+handlers; a `CMD` arriving while another executes waits one main-loop tick in
+the USB queue). The reference firmware therefore never emits
+`RSP_ERR BUSY (4)` — a host that pipelines beyond one frame per ~ms tick will
+simply see its responses delayed, never reordered. Retry/timeout is the
+host's job (§5.4).
 
 ### 2.1 Receive path (device)
 
@@ -294,7 +297,16 @@ host detects that it is talking to v2).
   the event queue is flushed from the main loop and the 64-byte EP FIFO drains
   in ~milliseconds at FS speed).
 * Drop/eviction policy: the device drops events it cannot queue; the next frame
-  the host sees for that path carries that that burden in `EVT_OVERFLOW` (§6.1).
+  the host sees for that path carries that burden in `EVT_OVERFLOW` (§6.1).
+  Reference-firmware notes (Phase 4): the TX queue is frame-granular (a
+  partial frame the CDC FIFO cannot accept is carried in a tail buffer, so
+  the queue stays frame-aligned and eviction is sound); an incoming
+  `EVT` may evict the oldest queued `RSP_OK` when no queued event exists —
+  an `RSP_OK` carries no data and the host's 5 s timeout re-syncs, while
+  silently dropping an `EVT` would lose unrepeatable data; and with
+  FIFO + tail + queue all committed, a partially flushed event frame may
+  be discarded (the host decoder resyncs on the truncated frame). Every
+  dropped frame is counted in the next `EVT_OVERFLOW`.
 * Host reconnect procedure (latency ≤ 200 ms): no-op beyond `HELLO` again; any
   stale subscriptions the device carried are reported by `SUBS_READ`'s table.
   Re-appearance after a fix is implied by the next `EVT_TELEMETRY`.
@@ -328,7 +340,7 @@ Payload of an `EVT` frame is `[ev u8][data...]`.
 | `0x03` | `EVT_PAIR_STATUS` | `[uid u32][status u8][rssi i8]` | Pair handshake result; radio channel switch is reported with status ACKED |
 | `0x04` | `EVT_TELEMETRY` | `[uid u32][rssi i8][pkt 19B]` | Telemetry packet from any subscribed UID |
 | `0x05` | `EVT_VOLTAGE` | `[uid u32][mv u16][rssi i8]` | Response to `VOLTAGE_REQ` / air VOLT_REP |
-| `0x06` | `EVT_LORA_RX` | `[uid u32][rssi i8][len u8][payload]` | Any air frame from a *non-subscribed* UID that is not a REGISTERED message type |
+| `0x06` | `EVT_LORA_RX` | `[uid u32][rssi i8][len u8][payload]` | Narrowed in the reference firmware (plan §Phase 4): telemetry (`TELEMETRY`, a registered type) from a *paired but not subscribed* UID, payload = the 19 B `GpsPacket_t` verbatim. Registered types from unknown units and all other air traffic stay silent (v2.0) |
 | `0x07` | `EVT_OFFLINE` | `[uid u32][age_s u16]` | A subscribed UID has not been heard for 10 s (matches LED "no tracker" criterion). A UID subscribed while unpowered/never heard only reports after its first contact or ~10 s of subscription silence, whichever the firmware observes first; the reference firmware starts the clock at subscription |
 | `0x08` | `EVT_OVERFLOW` | `[dropped_events u16][last_evt_seq u16]` | Events were evicted; monotonic event counter continuing after eviction |
 | `0x09` | `EVT_LOCAL_FIX` | `[pkt 19B]` | GS's own GPS fix; rate ≈ tracker cadence, emitted only if `caps` bit 3 and host turned it on |

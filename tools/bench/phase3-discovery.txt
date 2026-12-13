@@ -596,3 +596,8 @@ PASS  malformed PAIR_CMD -> NAK observed
 PASS  B still answers after the NAK tests (VOLTAGE_REQ works)
 PASS  RADIO_CONFIG back to 434.0 -> RSP_OK
 phase3.3 bench: 9/9 checks passed
+
+===== air-off leg (2.3 verify: DISCOVER with B powered off), Sun Dec 13 21:07:03 2026 =====
+# unit B hub port 2 powered off via uhubctl before the DISCOVER
+DISCOVER with B powered off -> EVT_DISCOVERY_DONE payload 02 00 (ev 0x02, count=0) at 9.0s
+# B powered back on afterwards; HELLO verified

@@ -217,7 +217,6 @@ typedef struct {
   uint8_t  tail[V2_MAX_PAYLOAD + 10];  // mid-flush frame remainder
   uint16_t tail_len;      // bytes in tail (0 = none)
   uint16_t tail_flushed;  // bytes of tail handed to the CDC FIFO
-  uint8_t  tail_is_evt;   // the tail frame is partially in the FIFO
 } V2Tx;
 
 static V2Tx tx;
@@ -358,7 +357,6 @@ void v2_flush(void) {
       memcpy(tx.tail, tx.buf + n, flen - n);
       tx.tail_len = (uint16_t)(flen - n);
       tx.tail_flushed = 0;
-      tx.tail_is_evt = (tx.buf[3] == V2_TYPE_EVT);
       for (uint16_t i = flen; i < tx.len; i++) tx.buf[i - flen] = tx.buf[i];
       tx.len -= flen;
       break;   // the tail owns the wire until it drains
@@ -425,7 +423,11 @@ static void v2_air_send(AppContext_t *ctx, uint32_t dst, uint8_t type,
   Event_t e;
   e.type = EVENT_LORA_TX_AIR;
   e.data = t;
-  eventQueue_push(e);
+  // advance the staging slot only when the event is actually queued;
+  // on a full queue the frame is dropped and the slot reused on retry
+  if (eventQueue_push(e)) {
+    air_tx_commit();
+  }
 }
 
 void v2_send_rsp_err_detail(uint16_t seq, uint8_t code, const char *detail) {
@@ -886,13 +888,20 @@ void v2_on_telemetry(uint32_t uid, const GpsPacket_t *pkt, int8_t rssi) {
     // Phase 4: EVT_LORA_RX for a paired-but-not-subscribed UID (spec
     // §6.1, "little used" 30 B case). Unrecognised units stay silent.
     if (last_paired_uid != 0 && uid == last_paired_uid) {
-      uint8_t p[7] = { V2_EVT_LORA_RX };
+      // spec §6.1 layout: [uid u32][rssi i8][len u8][payload]; the
+      // narrowed trigger (TELEMETRY from a paired-but-unsubscribed uid)
+      // is plan-sanctioned and the payload carries the packet verbatim
+      // so the Phase-6 host codec can decode it.
+      uint8_t p[1 + 4 + 1 + 1 + GPS_PACKET_SIZE];
+      p[0] = V2_EVT_LORA_RX;
       put_u32le(&p[1], uid);
-      p[5] = GPS_PACKET_SIZE;
-      p[6] = (uint8_t)rssi;
-      uint8_t frame[10 + 7];
+      p[5] = (uint8_t)rssi;
+      p[6] = GPS_PACKET_SIZE;
+      memcpy(&p[7], pkt, GPS_PACKET_SIZE);
+      uint8_t frame[10 + sizeof(p)];
       tx.evt_seq++;
-      uint16_t flen = build_frame(V2_TYPE_EVT, tx.evt_seq, p, 7, frame);
+      uint16_t flen = build_frame(V2_TYPE_EVT, tx.evt_seq, p,
+                                  (uint16_t)sizeof(p), frame);
       enqueue_frame(frame, flen);
       v2_flush();
     }
@@ -936,7 +945,7 @@ void v2_poll(AppContext_t *ctx) {
   }
   // EVT_OFFLINE watcher (spec §6.1: subscribed uid unheard for 10 s)
   for (uint8_t i = 0; i < V2_SUBS_MAX; i++) {
-    if (!subs[i].used || subs[i].last_heard == 0 || subs[i].offline_sent) {
+    if (!subs[i].used || subs[i].offline_sent) {
       continue;
     }
     uint32_t silence = HAL_GetTick() - subs[i].last_heard;
@@ -1003,7 +1012,8 @@ void v2_reset(void) {
   disc_report_pending = false;
   paired_valid = false;
   pair_in_flight = false;
-  // helloed / evt_seq intentionally preserved
+  // intentionally preserved: helloed / evt_seq / last_paired_uid
+  // (a reconnect must not lose the EVT_LORA_RX source identity)
 }
 
 #ifdef UNIT_TEST

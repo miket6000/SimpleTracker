@@ -10,10 +10,11 @@
  *
  * RX: byte-at-a-time state machine fed from the main loop (never from an
  * IRQ); bad LEN/CRC/TYPE frames are dropped silently and counted.
- * TX: a byte ring (256 B) with return-aware flushing; a frame that would
- * not fit evicts the oldest queued EVENT frame and reports the eviction
- * with EVT_OVERFLOW (spec §2.2) - command/response frames are never
- * evicted.
+ * TX: a frame-granular queue (256 B + a tail buffer for a frame the CDC
+ * FIFO could not fully accept) with return-aware flushing. A frame that
+ * would not fit evicts the oldest queued frame (preferring EVENT frames;
+ * an incoming EVT may evict the oldest RSP_OK as a documented deviation,
+ * spec §2.2) and reports the eviction with EVT_OVERFLOW.
  */
 
 #include <stdbool.h>

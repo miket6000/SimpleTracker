@@ -611,7 +611,8 @@ def test_settings_get_set(v2) -> None:
 
 def test_evt_lora_rx_for_paired_unsubscribed(v2) -> None:
     """Phase 4: telemetry from the PAIRED uid while not subscribed
-    streams as EVT_LORA_RX [uid][len][rssi] (spec §6.1)."""
+    streams as EVT_LORA_RX [uid][rssi][len][payload] (spec §6.1, narrowed
+    trigger per the plan; payload = the packet verbatim)."""
     lib, ctx_ptr = v2
     lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
     device_frames(lib)
@@ -628,9 +629,12 @@ def test_evt_lora_rx_for_paired_unsubscribed(v2) -> None:
         uid_bytes(0xECCEB7E8) + bytes([0x20, 19]) + pkt, 128)
     lib.processLoRaRx(ctx_ptr, msg, 25)
     frames = device_frames(lib)
+    # spec §6.1 layout: [ev][uid][rssi][len][payload]
     assert frames[-1][0] == TYPE_EVT and frames[-1][2][0] == 0x06
     assert frames[-1][2][1:5] == uid_bytes(0xECCEB7E8)
-    assert frames[-1][2][5] == 19
+    assert frames[-1][2][5] == 256 - 60 & 0xFF   # rssi
+    assert frames[-1][2][6] == 19                # len
+    assert frames[-1][2][7:26] == pkt            # packet verbatim
 
     # telemetry from an UNKNOWN uid stays silent
     msg = ctypes.create_string_buffer(

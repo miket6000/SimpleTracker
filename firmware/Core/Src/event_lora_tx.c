@@ -17,9 +17,16 @@ static V2AirTx_t airTxBuffers[QUEUE_SIZE];
 static uint8_t airTxSlot;
 
 V2AirTx_t *air_tx_immediate(void) {
-  V2AirTx_t *t = &airTxBuffers[airTxSlot];
+  // the CURRENT slot: callers fill it and MUST call air_tx_commit() only
+  // after their EVENT_LORA_TX_AIR was actually queued - on a full queue
+  // the event is dropped and the same slot is reused on the next attempt
+  // (prevents aliasing a queued event's buffer when >QUEUE_SIZE air TX
+  // events would be staged inside one loop tick)
+  return &airTxBuffers[airTxSlot];
+}
+
+void air_tx_commit(void) {
   airTxSlot = (uint8_t)((airTxSlot + 1) % QUEUE_SIZE);
-  return t;
 }
 
 void processLoRaTxAir(AppContext_t *context, V2AirTx_t *pkt) {

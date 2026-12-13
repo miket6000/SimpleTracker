@@ -27,7 +27,9 @@ static void queue_air_immediate(AppContext_t *context, uint32_t dst,
   Event_t e;
   e.type = EVENT_LORA_TX_AIR;
   e.data = t;
-  eventQueue_push(e);
+  if (eventQueue_push(e)) {
+    air_tx_commit();
+  }
 }
 
 static void queue_air_nak(AppContext_t *context, uint32_t dst) {
@@ -36,7 +38,9 @@ static void queue_air_nak(AppContext_t *context, uint32_t dst) {
   Event_t e;
   e.type = EVENT_LORA_TX_AIR;
   e.data = t;
-  eventQueue_push(e);
+  if (eventQueue_push(e)) {
+    air_tx_commit();
+  }
 }
 
 void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {

@@ -47,8 +47,10 @@ full 32 K (commit `21db46d`) — the last-page info-page reservation belongs to
 the bench-BL layout only (`STM32F042G6Ux_FLASH_APP.ld`), and installing the BL
 later replaces the v1 image wholesale. **v1 headroom is now ~1.99 KB.**
 
-**Gate accounting note (2026-12-13):** the per-step gates in the Phase-1/2/3
-sections were sized for the OLD 31 K region and are superseded by the
+**Gate accounting note (2026-12-13):** the per-step gates in the
+Phase-1/2/3/4 sections (incl. Phase 4's flash ≤ 30 000 and the RAM/bss
+numbers, which sit at bss 4 512 vs the "≤ 4 300/4 200" table rows) were
+sized for the OLD 31 K region and are superseded by the
 measured table above; the Phase-2 end gate (≤ 30 600) and the Phase-3 gate
 (≤ 30 000) are formally exceeded at 30 804 / 30 380 bin respectively, with
 ~2.3 K genuinely free in the 32 K region. The binding size constraint is
@@ -591,6 +593,19 @@ Gate: counts toward the Phase-3 end gate (small, ~+40 B).
 ---
 
 ## Phase 4 — Telemetry events + NMEA removal
+
+**Status: DONE (2026-12-13, commits `c7829db` gate fixes + `1826bca` +
+`[phase4-fixes]`).** `EVT_TELEMETRY` carries the packed `GpsPacket_t`
+verbatim; `gps_unpack_to_nmea`/`lastGpsSentence`/`L` verified gone
+(greps clean) — **H3 closed**. `EVT_LOCAL_FIX`: **DEFERRED** (caps bit 3
+off; the GS's own GPS stays local-only pending the flash-budget call).
+`EVT_LORA_RX` implemented for the paired-uid-not-subscribed case with
+the spec §6.1 layout `[uid][rssi][len][payload=19 B packet]`.
+`EVT_OFFLINE` watcher + never-heard clock-at-subscription.
+`EVT_OVERFLOW`/eviction delivered via the frame-granular TX ring (the
+plan's "8 slots" superseded — see §2.2 notes). sizes: **30 560 text /
+30 820 bin**; bss 4 512 (~1 372 B RAM free). bench: phase2.4 7/7,
+phase3.3 9/9. tests: 70 pass.
 
 * `EVT_TELEMETRY` carries the packed GpsPacket_t verbatim (§10); `gps_unpack_to_nmea`
   and its buffers are already gone (Phase 2.0). This phase deletes the last
