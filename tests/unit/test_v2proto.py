@@ -609,6 +609,81 @@ def test_settings_get_set(v2) -> None:
     assert device_frames(lib)[0][2][0] == 3
 
 
+def test_evt_lora_rx_for_paired_unsubscribed(v2) -> None:
+    """Phase 4: telemetry from the PAIRED uid while not subscribed
+    streams as EVT_LORA_RX [uid][len][rssi] (spec §6.1)."""
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    # pair without subscribing (direct PAIR + ACK)
+    f = pair_cmd(2, 0xECCEB7E8, 434_500_000, 9, 4)
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    device_frames(lib)
+    msg = ctypes.create_string_buffer(pair_ack_frame(0xECCEB7E8), 64)
+    lib.processLoRaRx(ctx_ptr, msg, 10)
+    device_frames(lib)  # drain the PAIR_STATUS
+
+    pkt = bytes(19)
+    msg = ctypes.create_string_buffer(
+        uid_bytes(0xECCEB7E8) + bytes([0x20, 19]) + pkt, 128)
+    lib.processLoRaRx(ctx_ptr, msg, 25)
+    frames = device_frames(lib)
+    assert frames[-1][0] == TYPE_EVT and frames[-1][2][0] == 0x06
+    assert frames[-1][2][1:5] == uid_bytes(0xECCEB7E8)
+    assert frames[-1][2][5] == 19
+
+    # telemetry from an UNKNOWN uid stays silent
+    msg = ctypes.create_string_buffer(
+        (0x99999999).to_bytes(4, "little") + bytes([0x20, 19]) + pkt, 128)
+    lib.processLoRaRx(ctx_ptr, msg, 25)
+    assert len(device_frames(lib)) == 0
+
+
+def test_subscribe_auto_pair_rejects_invalid(v2) -> None:
+    """Phase 4: AUTO_PAIR propagates start_pair() failure (uid=0) as
+    BAD_ARG with no row created - the host's pair-status contract holds."""
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    f = subs_cmd(2, 0x09, 0, 1)   # uid 0 + AUTO_PAIR
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    frames = device_frames(lib)
+    assert frames[0][0] == TYPE_RSP_ERR and frames[0][2][0] == 3
+    f = subs_cmd(3, 0x0B, 0)      # SUBS_READ: no row
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][2] == bytes([0])
+    assert air_tx_frame(lib) is None   # no pair command went out
+
+
+def test_discover_window_only_args(v2) -> None:
+    """Phase 4: DISCOVER with the window alone (len 3) is legal."""
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    f = encode_frame(TYPE_CMD, 2, bytes([0x05, 0x58, 0x02]))  # 600 ms
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    assert device_frames(lib)[0][0] == TYPE_RSP_OK
+    lib.v2_send_evt(0x01, uid_bytes(0xECCEB7E8) + bytes([200]), 5)
+    device_frames(lib)
+
+
+def test_offline_fires_for_never_heard(v2) -> None:
+    """Phase 4: a subscribed uid that is NEVER heard reports EVT_OFFLINE
+    ~10 s after subscription (spec §6.1)."""
+    lib, ctx_ptr = v2
+    lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))
+    device_frames(lib)
+    lib.test_set_tick(50000)
+    f = subs_cmd(2, 0x09, 0xECCEB7E8, 0)
+    lib.v2_usb_rx(ctx_ptr, f, len(f))
+    device_frames(lib)
+    lib.test_set_tick(50000 + 12000)
+    lib.v2_poll(ctx_ptr)
+    frames = device_frames(lib)
+    assert frames[-1][0] == TYPE_EVT and frames[-1][2][0] == 0x07
+    assert int.from_bytes(frames[-1][2][5:7], "little") == 12
+
+
 def test_factory_and_persistence_stubs(v2) -> None:
     lib, ctx_ptr = v2
     lib.v2_usb_rx(ctx_ptr, hello_cmd(1), len(hello_cmd(1)))

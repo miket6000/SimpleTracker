@@ -216,3 +216,16 @@ PASS  EVT_OFFLINE exactly once (age>=10)
 PASS  A re-HELLOs after REBOOT
 PASS  fresh DISCOVER sees B again
 phase2.4 bench: 7/7 checks passed
+PASS  HELLO
+--> seq2 SUBSCRIBE  <-- 27 B
+    EVT_PAIR_STATUS after 0.4s: uid=ecceb7e8 status=ACKED
+PASS  SUBSCRIBE AUTO_PAIR -> RSP_OK
+PASS  EVT_PAIR_STATUS ACKED (<=8s)
+    RADIO_READ: freq=434000000 sf=9 bw=4
+PASS  RADIO_READ on dedicated channel
+# waiting ~14 s for the offline watcher...
+    EVT_OFFLINE uid=ecceb7e8 age=10s
+PASS  EVT_OFFLINE exactly once (age>=10)
+PASS  A re-HELLOs after REBOOT
+PASS  fresh DISCOVER sees B again
+phase2.4 bench: 7/7 checks passed

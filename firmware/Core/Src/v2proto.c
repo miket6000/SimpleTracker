@@ -79,6 +79,7 @@ static V2SubRow subs[V2_SUBS_MAX];
 
 /* Pairing state (single dedicated channel, v1 model) */
 static uint32_t paired_uid;
+static uint32_t last_paired_uid;   // EVT_LORA_RX source (Phase 4)
 static bool paired_valid;
 static bool pair_in_flight;
 static uint32_t pair_target_uid;
@@ -693,13 +694,15 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
   }
 
   case V2_OP_DISCOVER: {
-    // args [window_ms u16 = 6000][max u8 = 10], both optional by LEN
+    // args [window_ms u16 = 6000][max u8 = 10], optional-carry by LEN
     // (6000 works with the 0-4000 ms slot cap - see spec §7.7)
     uint16_t window = 6000;
     uint8_t max = 10;
     if (len == 4) {
       window = (uint16_t)(payload[1] | ((uint16_t)payload[2] << 8));
       max = payload[3];
+    } else if (len == 3) {
+      window = (uint16_t)(payload[1] | ((uint16_t)payload[2] << 8));
     } else if (len != 1) {
       v2_send_rsp_err(seq, V2_ERR_BAD_LEN);
       break;
@@ -749,9 +752,16 @@ void v2_dispatch(AppContext_t *ctx, uint8_t type, uint16_t seq,
     row->uid = uid;
     row->flags = flags;
     row->used = true;
+    row->last_heard = HAL_GetTick();   // offline clock starts at subscribe
+    row->offline_sent = false;
     if ((flags & 0x01) && !(paired_valid && uid == paired_uid)) {
-      start_pair(ctx, uid, setting('f')->value, (uint8_t)setting('s')->value,
-                 (uint8_t)setting('b')->value);
+      if (!start_pair(ctx, uid, setting('f')->value,
+                      (uint8_t)setting('s')->value,
+                      (uint8_t)setting('b')->value)) {
+        row->used = false;   // no half-created row on a rejected pair
+        v2_send_rsp_err(seq, V2_ERR_BAD_ARG);
+        return;
+      }
     }
     v2_send_rsp_ok(seq, NULL, 0);
     break;
@@ -859,6 +869,7 @@ void v2_on_pair_ack(AppContext_t *ctx, uint32_t uid, int8_t rssi) {
   if (!pair_in_flight || uid != pair_target_uid) return;  // stale ACK
   pair_in_flight = false;
   paired_uid = uid;
+  last_paired_uid = uid;
   paired_valid = true;
   emit_pair_status(uid, 0, rssi);   // ACKED
   subs_mark_heard(uid, HAL_GetTick());
@@ -867,9 +878,24 @@ void v2_on_pair_ack(AppContext_t *ctx, uint32_t uid, int8_t rssi) {
 }
 
 void v2_on_telemetry(uint32_t uid, const GpsPacket_t *pkt, int8_t rssi) {
+  // (v2air guarantees payload <= 24; the TELEMETRY payload is exactly
+  // GPS_PACKET_SIZE - a short frame is corrupt-by-construction and is
+  // dropped by the caller below.)
   V2SubRow *row = subs_find(uid);
   if (row == NULL) {
-    // EVT_LORA_RX for unsubscribed traffic is Phase 4; drop for now.
+    // Phase 4: EVT_LORA_RX for a paired-but-not-subscribed UID (spec
+    // §6.1, "little used" 30 B case). Unrecognised units stay silent.
+    if (last_paired_uid != 0 && uid == last_paired_uid) {
+      uint8_t p[7] = { V2_EVT_LORA_RX };
+      put_u32le(&p[1], uid);
+      p[5] = GPS_PACKET_SIZE;
+      p[6] = (uint8_t)rssi;
+      uint8_t frame[10 + 7];
+      tx.evt_seq++;
+      uint16_t flen = build_frame(V2_TYPE_EVT, tx.evt_seq, p, 7, frame);
+      enqueue_frame(frame, flen);
+      v2_flush();
+    }
     return;
   }
   uint32_t now = HAL_GetTick();

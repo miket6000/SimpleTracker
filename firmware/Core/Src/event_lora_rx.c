@@ -162,7 +162,9 @@ void processLoRaRx(AppContext_t *context, char *loraMessage, uint8_t len) {
     break;
 
   case V2AIR_TELEMETRY:  // tracker -> GS (compact)
-    v2_on_telemetry(f.src, (const GpsPacket_t *)f.payload, context->rssi);
+    if (f.len == GPS_PACKET_SIZE) {
+      v2_on_telemetry(f.src, (const GpsPacket_t *)f.payload, context->rssi);
+    }   // short/long TELEMETRY payloads are corrupt by construction
     break;
 
   case V2AIR_NAK:  // a tracker rejected something we sent
