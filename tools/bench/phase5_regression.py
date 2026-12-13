@@ -202,21 +202,35 @@ def main() -> None:
     check("REBOOT -> RSP_OK", fs and fs[0][0] == TYPE_RSP_OK)
     time.sleep(4)
     ser.close()
+    # reopen WITHOUT a HELLO probe (that would consume the HELLO gate)
+    ser = None
     for _ in range(40):
         try:
-            ser = open_port(port, 115200)
+            cand = open_port(port, 115200)
             time.sleep(0.5)
-            ser.write(encode_frame(TYPE_CMD, 1, bytes([0x00])))
-            time.sleep(0.3)
-            if ser.read(64):
-                break
-            ser.close()
+            ser = cand
+            break
         except Exception:
             pass
         time.sleep(0.5)
+    seq[0] += 1
+    ser.reset_input_buffer()
+    ser.write(encode_frame(TYPE_CMD, seq[0], bytes([0x01])))   # INFO pre-HELLO
+    buf = bytearray()
+    t0 = time.time()
+    while time.time() - t0 < 2.0:
+        n = ser.in_waiting
+        if n:
+            buf.extend(ser.read(n))
+        time.sleep(0.02)
+    fs = list(Decoder().feed(bytes(buf)))
+    check("pre-HELLO INFO after reboot -> NOT_SUPPORTED (HELLO re-gated)",
+          len(fs) == 1 and fs[0][0] == TYPE_RSP_ERR and fs[0][2][0] == 5)
+    fs = exchange(bytes([0x00]), 2.0)   # HELLO
+    check("HELLO after reboot", fs and fs[0][0] == TYPE_RSP_OK)
     fs = exchange(bytes([0x01]), 2.0)
-    check("INFO works after reboot (HELLO re-gated)",
-          fs and fs[0][0] == TYPE_RSP_ERR and fs[0][2][0] == 5)
+    check("INFO works after HELLO",
+          fs and fs[0][0] == TYPE_RSP_OK and len(fs[0][2]) == 16)
 
     log(f"phase5 regression: {sum(1 for _, o in results if o)}"
         f"/{len(results)} checks passed")

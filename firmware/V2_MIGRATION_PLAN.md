@@ -637,6 +637,21 @@ packet + 5 B header.
 
 ## Phase 5 — Space trim: optional deep prune (raw ADC / raw UART)
 
+**Status: DONE (2026-12-13, commit `[phase5]`). DECISION: the deep prune is
+NOT pulled** — with bss 4 512 and ~1 980 B flash free after Phase 4, the
+Phase-3/4 end gates do not require the raw-ADC/raw-UART reserves
+(the plan designates them emergency reserves; the gate-accounting note
+supersedes the ≤ 27 000/≤ 4 200 end-gate numbers, which were sized for the
+31 K region). The raw drivers stay available for a future `SETTINGS_PERSIST`
+or feature squeeze. The Phase-5 verify battery ran instead:
+`tools/bench/phase5_regression.py` — **14/14** (transcript
+`tools/bench/phase5-regression.txt`): REBOOT both → DISCOVER →
+SUBSCRIBE AUTO_PAIR (ACKED ≤ 8 s) → RADIO_READ dedicated → steady-state
+watch (EVT_OFFLINE exactly once, link healthy) → VOLTAGE_REQ →
+RADIO_CONFIG 868 MHz and back (units still see each other on 868) →
+REBOOT → HELLO re-gate → INFO. The 10-minute telemetry leg remains
+GPS-fix-dependent (documented deferral).
+
 The v1 ASCII interpreter and `gps_unpack_to_nmea` were already deleted in
 Phase 2.0. Remaining here, only if the Phase-3/4 end gates say the budget
 needs it:
