@@ -674,88 +674,82 @@ UART driver).
 
 ## Phase 6 — Ground-station app migration
 
-**PLATFORM AMENDMENT (2026-12-13):** the plan's original Phase 6 was written
-against a hypothetical Java/Kotlin structure (the app was assumed to be `SimpleTrackerJava`,
-`LineFramer.java`, `SerialCommandQueue`, gradle). The actual app is
-**Flutter/Dart** (`SimpleSuite/SimpleTracker`: `lib/services/
-serial_transport.dart`, `lib/logic/serial_command_queue.dart`,
-`lib/providers/tracker_provider.dart`, `lib/logic/gps_parser.dart` for the
-NMEA path; `flutter_libserialport`/`usb_serial` transports). The Phase 6
-*intent* is unchanged — the step mapping is:
-
-| Plan step | Dart mapping |
-|---|---|
-| 6.1 frame codec + CRC (`V2Codec`, spec-vectors unit tests) | new `lib/logic/v2_codec.dart` (`decode` streaming state machine per §3, `encode(cmd)`), tests from spec Appendix A via the same vectors `tools/v2bench.py` uses |
-| 6.2 transport replace (delete LineFramer/SerialCommandQueue → V2Framer/V2Session) | replace `serial_command_queue.dart` + the v1 line-framing in `serial_transport.dart` with a `V2Session` (SEQ correlation, 5 s timeout, HELLO → OPERATIONAL state machine per §5.4); keep the platform transport |
-| 6.3 event-driven `TrackerProvider` | rewrite `tracker_provider.dart` to consume `EVT_*` frames (TELEMETRY/OFFLINE/PAIR_STATUS/VOLTAGE/DISCOVERED/DISCOVERY_DONE) instead of `R`-polling; drop the `lastRawRemote`-equivalent |
-| 6.4 pairing + voltage + config UI | PAIR flow via `EVT_PAIR_STATUS` (AUTO_PAIR in SUBSCRIBE), voltage via `EVT_VOLTAGE` on a 30 s `VOLTAGE_REQ` cadence, config panel → `SETTINGS_SET`/`RADIO_CONFIG` |
-| 6.5 remove v1 remnants | delete the NMEA parse path (`gps_parser.dart`) unless GPX import uses it; remove the v1 ASCII command tables |
-
-Host behaviours the app must tolerate (from the reference firmware):
-pre-HELLO non-HELLO opcodes answer `RSP_ERR NOT_SUPPORTED`; commands are
-processed one-at-a-time (never reordered); the TX queue may evict events
-under backpressure — `EVT_OVERFLOW` reports the count; `EVT_LORA_RX` is
-narrowed to telemetry from a paired-but-unsubscribed uid; `FACTORY`/
-`SETTINGS_SAVE`/`SETTINGS_RELOAD` answer `NOT_SUPPORTED` (caps bit 2 = 0);
-`EVT_LOCAL_FIX` is not advertised (caps bit 3 = 0).
+**PLATFORM AMENDMENT (2026-12-13, rev 2):** the migration target is
+**`SimpleSuite/SimpleTrackerJava`** — the user shipped a full Java port
+(commits "Added Java Implementation" / "adding Java port") with exactly the
+structure the original plan assumed: gradle wrapper, a pure-Java **`core`**
+module (`dev.simpletracker.{model,logic,service,state,platform}`, JUnit
+tests incl. replay tests) + a JavaFX **`desktop`** module; iOS stays
+Flutter-only per the app's own PLAN.md. The plan's original 6.1–6.5 steps
+apply directly to these files (`platform/LineFramer.java`,
+`logic/SerialCommandQueue.java`, `logic/SerialHandler.java`,
+`logic/GpsParser.java`, `state/TrackerProvider.java`,
+`service/GroundStationService.java`). The Flutter/Dart app
+(`SimpleTracker/lib`) remains the iOS option and an unmigrated reference;
+the earlier Flutter remap note is superseded by this amendment.
 
 Replace, in the order given, so the code compiles after each step:
 
-### 6.1 Frame codec + CRC (pure Dart, unit-testable without hardware)
+### 6.1 Frame codec + CRC (pure Java in `core`, unit-testable without hardware)
 
-* `lib/logic/v2_codec.dart`: `V2FrameDecoder` (streaming state machine per
-  spec §3: sync scan, LEN ≤ 128, CRC16-CCITT-FALSE over VER..payload end,
-  resync on error) and `V2FrameEncoder` (`encode(type, seq, payload)`).
-  Unit tests = spec Appendix A vectors byte-for-byte + re-encode
-  byte-equal (the same vectors `tools/v2bench.py --self` uses), plus
-  split-feed and corrupted-CRC-drop cases.
+* `core/src/main/java/dev/simpletracker/logic/V2Codec.java`: streaming
+  decode state machine per spec §3 (sync scan `A5 5A 02`, LEN ≤ 128,
+  CRC16-CCITT-FALSE over VER..payload end, resync on error) and
+  `encode(type, seq, payload)`. JUnit tests = spec Appendix A vectors
+  byte-for-byte + re-encode byte-equal (the same vectors
+  `tools/v2bench.py --self` uses), plus split-feed and corrupted-CRC-drop
+  cases.
 * `GpsPacket` decode per §10 / `GPS_BINARY_PACKET.md` (19 B); unit tests
   with the known triangle sentences the firmware tests use.
 
-**Verify:** `flutter test test/v2_codec_test.dart` green (no hardware).
+**Verify:** `./gradlew :core:test` green (no hardware).
 
 ### 6.2 Transport/session replace
 
-* Replace the v1 line framing + `lib/logic/serial_command_queue.dart`
-  (one-in-flight 5 s queue for ASCII commands) with:
-  * `V2Framer`: feeds raw serial bytes into `V2FrameDecoder` (the transport
-    platform code in `lib/services/serial_transport.dart` stays — verify it
-    asserts DTR, the classic silent-failure trap).
-  * `V2Session`: `send(opcode, payload) → Future<Rsp>` keyed on SEQ,
-    one-in-flight, 5 000 ms timeout, CONNECTED state machine per §5.4
-    (HELLO first — pre-HELLO ⇒ NOT_SUPPORTED(5) is the v2 detection;
-    every downstream op asserts OPERATIONAL; reconnect = HELLO again +
-    `SUBS_READ` for stale device-side rows).
+* Delete `platform/LineFramer.java` (the v1 line-framing hack) and
+  `logic/SerialCommandQueue.java` (the ASCII command queue). Replace with:
+  * `V2Framer`: feeds raw serial bytes into `V2FrameDecoder` (the platform
+    transport — `JSerialCommTransport` — stays; verify it asserts DTR, the
+    classic silent-failure trap).
+  * `V2Session`: `send(opcode, payload) → Rsp` keyed on SEQ, one-in-flight,
+    5 000 ms timeout, CONNECTED state machine per §5.4 (HELLO first —
+    pre-HELLO ⇒ NOT_SUPPORTED(5) is the v2 detection; every downstream op
+    asserts OPERATIONAL; reconnect = HELLO again + `SUBS_READ` for stale
+    device-side rows).
+* `GroundStationService` becomes the V2 operation surface (DISCOVER,
+  SUBSCRIBE/UNSUBSCRIBE/SUBS_READ, PAIR, VOLTAGE_REQ, SETTINGS_GET/SET,
+  RADIO_CONFIG/READ, REBOOT, DEBUG_MODE).
 
-**Verify (A alone):** a small `tool/v2chat.dart` CLI drives `V2Session`:
-HELLO, INFO, RADIO_CONFIG, SUBS_READ; transcript recorded next to
-`tools/bench/`.
+**Verify (A alone):** a small `core` main (or JUnit against a fake
+transport) drives `V2Session`: HELLO, INFO, RADIO_CONFIG, SUBS_READ;
+transcript recorded next to `tools/bench/`.
 
 ### 6.3 Event-driven `TrackerProvider`
 
-* Replace the `R`/`D` polling timers in `lib/providers/tracker_provider.dart`
-  with event renders: `EVT_* → state` (TELEMETRY→fix, OFFLINE→stale row,
-  PAIR_STATUS→pairing state, VOLTAGE→battery, DISCOVERED/DISCOVERY_DONE→
-  scan set). `EVT_SEQ` is a device event counter, not a CMD SEQ; treat
-  `EVT_OVERFLOW` as a resync cue.
-* Remove the v1 raw-string state holder (`lastRawRemote` equivalent) — the
-  decoded frames become the single state source.
+* Replace the v1 polling/step logic in
+  `core/.../state/TrackerProvider.java` with event renders: `EVT_* →
+  state` (TELEMETRY→fix, OFFLINE→stale row, PAIR_STATUS→pairing state,
+  VOLTAGE→battery, DISCOVERED/DISCOVERY_DONE→scan set). `EVT_SEQ` is a
+  device event counter, not a CMD SEQ; treat `EVT_OVERFLOW` as a resync
+  cue.
+* Remove the v1 raw-string state holders (`lastRawRemote`-class fields) —
+  the decoded frames become the single state source.
 
-**Verify (A + B, v2 firmware):** open port → OPERATIONAL; discover → B
-with RSSI; subscribe → EVT_TELEMETRY rows at the tracker cadence (§7.3
-~2 s when paired; the plan's earlier "~1 Hz" wording is superseded), B
-power-off → row goes stale via EVT_OFFLINE — compare against the
-pre-migration screen captures.
+**Verify (A + B, v2 firmware):** run the desktop app: open port →
+OPERATIONAL; discover → B with RSSI; subscribe → EVT_TELEMETRY rows at
+the tracker cadence (§7.3 ~2 s when paired; the plan's earlier "~1 Hz"
+wording is superseded), B power-off → row goes stale via EVT_OFFLINE —
+compare against the pre-migration screen captures.
 
 ### 6.4 Pairing + voltage + config UI
 
 * PAIR flow → `EVT_PAIR_STATUS`; `SUBSCRIBE AUTO_PAIR` replaces the manual
   "PAIR then poll" sequence. `PAIR` on a paired uid ⇒ `BLOCKED(8)` — surface it.
-* Voltage widget hooks `EVT_VOLTAGE` (`VOLTAGE_REQ` on a 30 s interval —
-  it is an air round trip; give it its own timeout).
-* Config panel writes `SETTINGS_SET` + `RADIO_CONFIG`; persistence is
-  absent (caps bit 2 = 0): `SETTINGS_SAVE/RELOAD/FACTORY` ⇒ NOT_SUPPORTED —
-  hide or disable those controls.
+* Voltage UI hooks `EVT_VOLTAGE` (`VOLTAGE_REQ` on a 30 s interval — it is an
+  air round trip; give it its own timeout).
+* Config panel writes `SETTINGS_SET` + `RADIO_CONFIG`; persistence is absent
+  (caps bit 2 = 0): `SETTINGS_SAVE/RELOAD/FACTORY` ⇒ NOT_SUPPORTED — hide or
+  disable those controls.
 
 **Verify (A + B):** pair a fresh-rebooted B end to end from the UI; a
 deliberate cable-unplug → app HELLOs again within ≤ 3 s; subscriptions
@@ -763,12 +757,13 @@ re-applied from `SUBS_READ`.
 
 ### 6.5 Remove v1 remnants
 
-* Delete the NMEA parse path (`lib/logic/gps_parser.dart`) **only if** the
-  GPX/import graph check confirms nothing else uses it (the device no
-  longer sends NMEA).
-* Update the app README/protocol tables; remove any `-D` flush workarounds.
+* Delete `logic/GpsParser.java` and the rest of the NMEA path kept alive by
+  the `L`/GPS-sentence path (the device no longer sends NMEA) — keep it only
+  if the GPX/import graph check confirms something else uses it.
+* Update the Java app README/protocol tables; remove any serial flush
+  workarounds.
 
-**Verify:** full regression matrix + `flutter analyze`/`flutter test` clean.
+**Verify:** full regression matrix + `./gradlew clean build` clean.
 
 ---
 
