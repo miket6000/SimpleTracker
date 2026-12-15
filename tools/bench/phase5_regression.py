@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Phase 5 end-to-end regression on the v2 build (both units).
 
-The plan's Phase-5 verify battery, adapted to the bench (no GPS fix on
-the bench units, so the telemetry leg runs as EVT_TELEMETRY-from-fix is
-replaced by the offline/air-link checks; the GPS-dependent leg is
-deferred to the field per the documented deferral):
+The plan's Phase-5 verify battery, adapted to the bench. GPS-aware since
+2026-12-14 (the units carry live SAM-M10Q receivers at 9600 baud after
+the USART2 baud fix): when B's GPS produces sentences it transmits
+telemetry ~every 2 s and the steady-state leg asserts telemetry
+continuity; when the GPS is silent the same leg asserts the EVT_OFFLINE
+watchdog (uid unheard for 10 s). Position-accuracy checks remain field
+items.
 
 1. REBOOT both.
 2. DISCOVER -> EVT_DISCOVERED(B) + EVT_DISCOVERY_DONE.
 3. SUBSCRIBE AUTO_PAIR -> EVT_PAIR_STATUS ACKED -> RADIO_READ dedicated.
-4. 10-minute steady-state: EVT_OFFLINE fires exactly once (uid unheard:
-   bench units transmit no telemetry without a fix), link stays healthy
-   afterwards (RADIO_READ still answers).
+4. steady-state: telemetry continuity (GPS live, B on-air ~2 s) OR
+   EVT_OFFLINE exactly once (GPS silent: uid unheard 10 s watchdog),
+   link stays healthy afterwards (RADIO_READ still answers).
 5. VOLTAGE_REQ -> EVT_VOLTAGE plausible.
 6. RADIO_CONFIG to 868.000 MHz (test channel) and back to 434 -> both
    legs RSP_OK and the units still see each other on 434.
@@ -169,15 +172,26 @@ def main() -> None:
     check("RADIO_READ on the paired channel",
           int.from_bytes(ch[0:4], "little") == 434000000 and ch[4] == 9)
 
-    # 4. steady state: offline fires exactly once; link stays healthy
+    # 4. steady state. GPS-aware since 2026-12-14: with the units' GPS
+    # live (SAM-M10Q at 9600 after the baud fix), B transmits telemetry
+    # every other GPS sentence (~2 s) and never goes offline — the leg
+    # then asserts telemetry continuity instead of the offline event.
+    # With the GPS silent (no sentences reaching the MCU), B's row goes
+    # stale after 10 s and EVT_OFFLINE must fire exactly once.
     log(f"# steady-state watch ({args.steady_s:.0f} s)...")
     fs = exchange(bytes([0x04]), args.steady_s)
     off = evts(fs, 0x07)
+    tel = [f for f in evts(fs, 0x04) if f[2][1:5] == uidb(args.uid_b)]
     n_off = len(off)
     log(f"    EVT_OFFLINE x{n_off}: "
         f"{[int.from_bytes(f[2][5:7], 'little') for f in off]}")
-    check("EVT_OFFLINE exactly once during steady state (uid=B)",
-          n_off == 1 and off[0][2][1:5] == uidb(args.uid_b))
+    log(f"    EVT_TELEMETRY from B x{len(tel)}")
+    if tel:
+        check(f"EVT_TELEMETRY continuity (B on-air, GPS live; >=1 per 10 s)",
+              len(tel) >= max(1, int(args.steady_s / 10)) and n_off == 0)
+    else:
+        check("EVT_OFFLINE exactly once during steady state (uid=B)",
+              n_off == 1 and off[0][2][1:5] == uidb(args.uid_b))
     fs = exchange(bytes([0x04]), 2.0)
     check("USB+liveness after steady state (air proof is the later VOLTAGE_REQ)",
           fs and fs[0][0] == TYPE_RSP_OK)

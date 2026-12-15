@@ -104,3 +104,22 @@ instances over one already-open port; re-run with the provider sole owner
 passes. The local-fix STREAM itself still needs GPS sentences, which the
 bench units do not emit today; the wire path is proven by the device
 accepting the row and the unit tests covering the decode.)
+
+-------------------------------------------------------------------------------
+ERRATUM (2026-12-14, appended — the observations stand, one diagnosis was wrong)
+-------------------------------------------------------------------------------
+Leg 4's preamble says "Neither unit streams NMEA on the bench right now
+(zero sentences...)" and the re-verification section says "the bench
+units' GPS modules are not producing output". The OBSERVATION (zero
+EVT_LOCAL_FIX in 15 s on both hosts, cross-checked with pyserial) was
+correct; the DIAGNOSIS was not: the units' SAM-M10Q receivers emit NMEA
+at their 9600-baud factory default, but the firmware's USART2 was
+configured 115200 (the LC86G schematic value), so the MCU read garbage
+and the parser never matched a sentence. The GPS hardware was fine all
+along. Fixed by the USART2 baud correction in commit b02d415 (see
+tools/bench/gps-dynamic-config.txt for the full story). Both units
+subsequently verified with live 3D locks (12 satellites in use): A
+streams real local fixes every 2 s and B's over-air telemetry decodes
+end-to-end at RSSI -30. The synthetic air-injection leg above remains
+valid evidence for the decode path; the live-fix legs supersede the
+"GPS-dependent expectation unmeetable" caveat.

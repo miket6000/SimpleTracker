@@ -100,3 +100,19 @@ So the full chain — M10 (9600 baud, airborne <4g profile) → NMEA →
 works end-to-end with live fixes. Note: B does not emit EVT_LOCAL_FIX
 while in tracker mode (that path is GS-only); its GPS state shows up as
 over-air telemetry instead.
+
+-------------------------------------------------------------------------------
+Reliability cross-links (2026-12-15)
+-------------------------------------------------------------------------------
+- The air path now runs continuously with live fixes (B transmits every
+  other GPS sentence, ~2 s, adjacent units at RSSI -30): the 25-30 s
+  bench windows and the regression steady-state window observed zero
+  telemetry losses - the strongest post-fix evidence to date for audit
+  item RF1 (the Phase-3 immediate-reply loss), though adjacent-unit
+  geometry is RF-easy. A multi-minute soak with the units separated
+  remains the open RF1 re-measure.
+- phase5_regression.py steady-state leg is now GPS-aware: with telemetry
+  present it asserts continuity (B on-air, >=1 per 10 s, no EVT_OFFLINE);
+  with the GPS silent it asserts the original EVT_OFFLINE watchdog.
+- Erratum appended to tools/bench/phase64-app-cutover.txt: its
+  "units emit no NMEA" diagnosis was the USART2 baud bug, corrected.
